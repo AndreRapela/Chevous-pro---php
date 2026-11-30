@@ -35,6 +35,8 @@
         <p>Nenhuma campanha cadastrada.</p>
       }
       @if (editingPromotion()) {
+        @let defaultButtonLabel = localization.translate(promotionDraft.placement === 'services' ? 'View professionals' : 'View products');
+        @let previewButtonLabel = (promotionDraft.ctaLabel.trim() | appCatalogText) || defaultButtonLabel;
         <div class="card-title-row">
           <h3>{{ promotionDraft.id ? 'Editar campanha' : 'Nova campanha' }}</h3>
           <button class="text-button" type="button" (click)="cancelPromotionEdit()" [disabled]="saving()">Cancelar</button>
@@ -69,7 +71,7 @@
               <label class="span-two">Título<input #promotionTitleField name="promotionTitle" [(ngModel)]="promotionDraft.title" required minlength="3" maxlength="160"></label>
               <label class="span-two">Descrição<textarea name="promotionSubtitle" [(ngModel)]="promotionDraft.subtitle" maxlength="300" rows="3"></textarea></label>
               <label>Selo<input name="promotionBadge" [(ngModel)]="promotionDraft.badgeText" maxlength="80" placeholder="Ex.: Novidades na loja"></label>
-              <label>Texto do botão<input name="promotionCta" [(ngModel)]="promotionDraft.ctaLabel" [required]="promotionDraft.placement === 'services' && !!promotionDraft.ctaUrl" maxlength="60" [placeholder]="promotionDraft.placement === 'services' ? 'Ver profissionais' : 'Ver produtos'"></label>
+              <label>Texto do botão<input name="promotionCta" [(ngModel)]="promotionDraft.ctaLabel" [required]="promotionDraft.placement === 'services' && !!promotionDraft.ctaUrl" maxlength="60" [placeholder]="defaultButtonLabel"></label>
               <label class="span-two">Destino do botão<input data-cvp-no-localize name="promotionUrl" [(ngModel)]="promotionDraft.ctaUrl" [required]="promotionDraft.placement !== 'services' || !!promotionDraft.ctaLabel" maxlength="255" placeholder="/produtos">
                 @if (promotionDraft.placement === 'services') { <small>Deixe o texto e o destino em branco para manter o botão do serviço.</small> }
               </label>
@@ -83,7 +85,7 @@
                   <span>{{ promotionUploadFileName || (promotionDraft.imageUrl ? 'Mídia online ou arquivo atual' : 'Nenhum arquivo escolhido') }}</span>
                   @if (promotionDraft.imageUrl || promotionUploadFileName) { <button class="text-button" type="button" (click)="clearPromotionMedia(promotionMediaInput)">Remover mídia</button> }
                 </div>
-                <label class="span-two">Endereço online da mídia<input data-cvp-no-localize name="promotionImage" [(ngModel)]="promotionDraft.imageUrl" (ngModelChange)="onPromotionUrlChanged()" maxlength="1024" placeholder="https://... ou /images/campanha.webp"></label>
+                <label class="span-two">Endereço online da mídia<input data-cvp-no-localize name="promotionImage" [(ngModel)]="promotionDraft.imageUrl" (ngModelChange)="onPromotionUrlChanged()" maxlength="1024" placeholder="https://..."></label>
                 <label class="campaign-media-type">Tipo da mídia<select name="promotionMediaType" [(ngModel)]="promotionDraft.mediaType" (ngModelChange)="cutoutSource.set('')"><option value="image">Imagem</option><option value="video">Vídeo</option></select></label>
                 @if (promotionPreviewUrl) {
                   <div class="campaign-framing">
@@ -163,7 +165,7 @@
                 @for (link of promotionDraft.secondaryLinks ?? []; track $index; let index = $index) {
                   <div class="campaign-link-row">
                     <label>Texto do link<input [name]="'promotionLinkLabel' + index" [(ngModel)]="link.label" required maxlength="40" placeholder="Ex.: Ver produtos"></label>
-                    <label>Destino<input data-cvp-no-localize [name]="'promotionLinkUrl' + index" [(ngModel)]="link.url" required maxlength="255" placeholder="/produtos ou https://..."></label>
+                    <label>Destino<input data-cvp-no-localize [name]="'promotionLinkUrl' + index" [(ngModel)]="link.url" required maxlength="255" placeholder="/produtos"></label>
                     @if (promotionDraft.placement !== 'services') {
                     <label class="campaign-link-placement">Onde mostrar o link
                       <select [name]="'promotionLinkPlacement' + index" [(ngModel)]="link.placement">
@@ -199,11 +201,11 @@
               [class.has-media-background]="!!promotionPreviewUrl && effectiveMediaFrame?.layout === 'background'"
               [style.background]="promotionDraft.backgroundColor" [style.--preview-bg]="promotionDraft.backgroundColor" [style.color]="promotionDraft.textColor">
               <div>
-                <small data-cvp-no-localize>{{ (promotionDraft.badgeText || 'Selo da campanha') | appCatalogText }}</small>
-                <h3 data-cvp-no-localize>{{ (promotionDraft.title || 'Título da campanha') | appCatalogText }}</h3>
-                <p data-cvp-no-localize>{{ (promotionDraft.subtitle || 'Descrição da publicidade.') | appCatalogText }}</p>
+                <small data-cvp-no-localize>{{ (promotionDraft.badgeText.trim() | appCatalogText) || localization.translate('Campaign badge') }}</small>
+                <h3 data-cvp-no-localize>{{ (promotionDraft.title.trim() | appCatalogText) || localization.translate('Campaign title') }}</h3>
+                <p data-cvp-no-localize>{{ (promotionDraft.subtitle.trim() | appCatalogText) || localization.translate('Campaign description.') }}</p>
                 @if (promotionDraft.placement === 'services' || promotionDraft.buttonPlacement !== 'below') {
-                  <b data-cvp-no-localize>{{ (promotionDraft.ctaLabel || (promotionDraft.placement === 'services' ? 'Ver profissionais' : 'Ver produtos')) | appCatalogText }} →</b>
+                  <b data-cvp-no-localize>{{ previewButtonLabel }} →</b>
                 }
                 @if (previewLinks('banner').length) {
                   <div class="campaign-preview-inside-links">@for (link of previewLinks('banner'); track $index) { @if (link.label) { <span data-cvp-no-localize>{{ link.label | appCatalogText }}</span> } }</div>
@@ -218,7 +220,7 @@
                 @else { <img [src]="promotionPreviewUrl" alt="Prévia da imagem da campanha"> }
               }
             </article>
-            @if (promotionDraft.placement !== 'services' && (promotionDraft.buttonPlacement === 'below' || promotionDraft.buttonPlacement === 'both')) { <div class="campaign-preview-below"><b data-cvp-no-localize>{{ (promotionDraft.ctaLabel || 'Ver produtos') | appCatalogText }} →</b></div> }
+            @if (promotionDraft.placement !== 'services' && (promotionDraft.buttonPlacement === 'below' || promotionDraft.buttonPlacement === 'both')) { <div class="campaign-preview-below"><b data-cvp-no-localize>{{ previewButtonLabel }} →</b></div> }
             @if (previewLinks('below').length) { <nav class="campaign-preview-links" aria-label="Prévia dos links">@for (link of previewLinks('below'); track $index) { @if (link.label) { <span data-cvp-no-localize>{{ link.label | appCatalogText }}</span> } }</nav> }
           </div>
         </div>
@@ -238,8 +240,8 @@
             <label>Preço anterior<input name="productComparePrice" [(ngModel)]="productComparePrice" type="number" min="0.01" max="1000000" step="0.01" placeholder="Opcional"></label>
             <label>Estoque<input name="productStock" [(ngModel)]="productDraft.inventoryCount" type="number" min="0" max="1000000" step="1" required></label>
             <label>Selo<input name="productBadge" [(ngModel)]="productDraft.badgeText" maxlength="80" placeholder="Ex.: Mais vendido"></label>
-            <label class="span-two">URL da imagem<input data-cvp-no-localize name="productImage" [(ngModel)]="productDraft.imageUrl" maxlength="1024" placeholder="/images/produto.webp"></label>
-            <label class="span-two">Link para concluir a compra<input data-cvp-no-localize name="productPurchase" [(ngModel)]="productDraft.purchaseUrl" required maxlength="1024" placeholder="/ajuda?produto=... ou https://..."></label>
+            <label class="span-two">URL da imagem<input data-cvp-no-localize name="productImage" [(ngModel)]="productDraft.imageUrl" maxlength="1024" placeholder="/images/product.webp"></label>
+            <label class="span-two">Link para concluir a compra<input data-cvp-no-localize name="productPurchase" [(ngModel)]="productDraft.purchaseUrl" required maxlength="1024" placeholder="https://..."></label>
             <label>Ordem de exibição<input name="productOrder" [(ngModel)]="productDraft.sortOrder" type="number" min="0" max="999" step="1"></label>
             <div class="admin-checks"><label class="toggle-line"><input name="productFeatured" [(ngModel)]="productDraft.featured" type="checkbox"> Produto em destaque</label><label class="toggle-line"><input name="productActive" [(ngModel)]="productDraft.active" type="checkbox"> Produto publicado</label></div>
           </div>

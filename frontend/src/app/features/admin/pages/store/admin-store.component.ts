@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, defer, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { MarketplaceService } from '../../../../core/data-access/marketplace.service';
+import { LocalizationService } from '../../../../core/localization/localization.service';
 import { Product, Promotion, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
 import { PageHeaderComponent, StatePanelComponent } from '../../../../shared/components';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
@@ -28,6 +29,7 @@ type ProductDraft = Omit<Product, 'id'> & { id?: string };
 })
 export class AdminStoreComponent implements OnDestroy, OnInit {
   private readonly marketplace = inject(MarketplaceService);
+  protected readonly localization = inject(LocalizationService);
   private readonly injector = inject(Injector);
   private readonly promotionTitleField = viewChild<ElementRef<HTMLInputElement>>('promotionTitleField');
   readonly promotionPoster = viewChild<CampaignPosterComponent>('promotionPoster');
@@ -94,7 +96,16 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     this.promotionDraft = {
       ...campaign,
       serviceId: campaign.serviceId ?? null,
-      secondaryLinks: campaign.secondaryLinks?.map((link) => ({ ...link, placement: link.placement ?? 'below' })) ?? []
+      title: this.localization.translate(campaign.title, true),
+      subtitle: this.localization.translate(campaign.subtitle, true),
+      badgeText: this.localization.translate(campaign.badgeText, true),
+      ctaLabel: this.localization.translate(campaign.ctaLabel, true),
+      termsText: this.localization.translate(campaign.termsText, true),
+      secondaryLinks: campaign.secondaryLinks?.map((link) => ({
+        ...link,
+        label: this.localization.translate(link.label, true),
+        placement: link.placement ?? 'below'
+      })) ?? []
     };
     if (campaign.placement === 'services') this.loadCampaignServices();
     this.openPromotionEditor();
@@ -103,16 +114,14 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   setPromotionPlacement(placement: PromotionPlacement): void {
     this.promotionDraft.placement = placement;
     if (placement === 'services') {
-      if (!this.promotionDraft.id && this.promotionDraft.ctaUrl === '/produtos' && this.promotionDraft.ctaLabel === 'Ver produtos') {
+      if (!this.promotionDraft.id && this.promotionDraft.ctaUrl === '/produtos' && !this.promotionDraft.ctaLabel) {
         this.promotionDraft.ctaUrl = '';
-        this.promotionDraft.ctaLabel = '';
       }
       this.loadCampaignServices();
     } else {
       this.promotionDraft.serviceId = null;
       if (!this.promotionDraft.id && !this.promotionDraft.ctaUrl && !this.promotionDraft.ctaLabel) {
         this.promotionDraft.ctaUrl = '/produtos';
-        this.promotionDraft.ctaLabel = 'Ver produtos';
       }
     }
   }
@@ -291,7 +300,18 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   }
 
   startNewProduct(): void { this.productDraft = this.emptyProduct(); this.productPrice = null; this.productComparePrice = null; this.editingProduct.set(true); this.clearMessages(); }
-  editProduct(product: Product): void { this.productDraft = { ...product }; this.productPrice = product.priceCents / 100; this.productComparePrice = product.compareAtPriceCents == null ? null : product.compareAtPriceCents / 100; this.editingProduct.set(true); this.clearMessages(); }
+  editProduct(product: Product): void {
+    this.productDraft = {
+      ...product,
+      name: this.localization.translate(product.name, true),
+      shortDescription: this.localization.translate(product.shortDescription, true),
+      badgeText: this.localization.translate(product.badgeText, true)
+    };
+    this.productPrice = product.priceCents / 100;
+    this.productComparePrice = product.compareAtPriceCents == null ? null : product.compareAtPriceCents / 100;
+    this.editingProduct.set(true);
+    this.clearMessages();
+  }
   cancelProductEdit(): void { this.editingProduct.set(false); }
 
   saveProduct(valid: boolean): void {
@@ -320,6 +340,6 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   private clearMessages(): void { this.success.set(''); this.actionError.set(''); }
   private releasePromotionPreview(): void { if (this.promotionLocalPreviewUrl) URL.revokeObjectURL(this.promotionLocalPreviewUrl); this.promotionLocalPreviewUrl = ''; }
   private clearSelectedPromotionMedia(): void { this.releasePromotionPreview(); this.promotionUploadFile = null; this.promotionUploadFileName = ''; }
-  private emptyPromotion(): PromotionDraft { return { placement: 'home', serviceId: null, title: '', subtitle: '', ctaLabel: 'Ver produtos', ctaUrl: '/produtos', imageUrl: null, mediaType: 'image', rotationWeight: NORMAL_ROTATION_WEIGHT, buttonPlacement: 'banner', secondaryLinks: [], badgeText: '', termsText: '', backgroundColor: '#096653', textColor: '#FFFFFF', active: true, sortOrder: 10 }; }
+  private emptyPromotion(): PromotionDraft { return { placement: 'home', serviceId: null, title: '', subtitle: '', ctaLabel: '', ctaUrl: '/produtos', imageUrl: null, mediaType: 'image', rotationWeight: NORMAL_ROTATION_WEIGHT, buttonPlacement: 'banner', secondaryLinks: [], badgeText: '', termsText: '', backgroundColor: '#096653', textColor: '#FFFFFF', active: true, sortOrder: 10 }; }
   private emptyProduct(): ProductDraft { return { name: '', slug: '', shortDescription: '', priceCents: 0, compareAtPriceCents: null, currency: 'BRL', imageUrl: null, purchaseUrl: '/ajuda?produto=', badgeText: '', inventoryCount: 0, featured: false, active: true, sortOrder: 0 }; }
 }

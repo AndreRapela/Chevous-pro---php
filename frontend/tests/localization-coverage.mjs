@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import { parseTemplate, TmplAstText, TmplAstBoundText } from '@angular/compiler';
+import { parseTemplate, TmplAstText, TmplAstBoundText, TmplAstLetDeclaration } from '@angular/compiler';
 import { replaceTranslationFragment } from '../src/app/core/localization/localized-text.util.ts';
 import * as english from '../src/app/core/localization/translations.en.ts';
 import * as french from '../src/app/core/localization/translations.fr.ts';
@@ -75,6 +75,7 @@ for (const [phrase, english, french] of [
   ['Kit de lavanderia essencial', 'Essential laundry kit', 'Kit de lessive essentiel'],
   ['Ver produto', 'View product', 'Voir le produit'],
   ['E-mail ou senha incorretos.', 'Incorrect email or password.', 'Adresse e-mail ou mot de passe incorrect.'],
+  ['Recurso de demonstração não encontrado.', 'This feature is unavailable in the demo.', 'Cette fonctionnalité est indisponible dans la démo.'],
   ['Muitas tentativas. Tente novamente em 30 segundos.', 'Too many attempts. Try again in 30 seconds.', 'Trop de tentatives. Réessayez dans 30 secondes.'],
   ['O valor mínimo é 3.', 'The minimum value is 3.', 'La valeur minimale est de 3.'],
   ['Uma seleção versátil para a manutenção semanal dos ambientes.', 'A versatile selection for weekly home cleaning.', 'Une sélection polyvalente pour l’entretien hebdomadaire de la maison.']
@@ -125,11 +126,14 @@ function inspectTemplate(nodes, file, skip = false) {
         } else {
           for (const fragment of node.value.ast?.strings ?? []) check(fragment, file);
         }
-        for (const expression of node.value.ast?.expressions ?? []) inspectDisplayExpression(expression, file);
       }
       for (const attribute of node.attributes ?? []) if (attributes.has(attribute.name)) check(attribute.value, file);
       for (const input of node.inputs ?? []) if (attributes.has(input.name)) inspectDisplayExpression(input.value.ast, file);
     }
+    if (node instanceof TmplAstBoundText) {
+      for (const expression of node.value.ast?.expressions ?? []) inspectDisplayExpression(expression, file);
+    }
+    if (node instanceof TmplAstLetDeclaration) inspectDisplayExpression(node.value.ast, file);
     for (const key of ['children', 'branches', 'cases']) {
       if (Array.isArray(node[key])) inspectTemplate(node[key], file, protectedContent);
     }
@@ -149,6 +153,9 @@ function inspectDisplayExpression(expression, file) {
     inspectDisplayExpression(expression.right, file);
   }
   if (expression.constructor.name === 'BindingPipe') inspectDisplayExpression(expression.exp, file);
+  if (expression.constructor.name === 'Call' && expression.receiver.name === 'translate') {
+    inspectDisplayExpression(expression.args[0], file);
+  }
   if (expression.constructor.name === 'ParenthesizedExpression') inspectDisplayExpression(expression.expression, file);
 }
 function files(directory) {
@@ -173,7 +180,7 @@ if (existsSync(backend)) {
 }
 const interfaceProperties = new Set(['label', 'title', 'description', 'eyebrow', 'placeholder', 'message', 'hint', 'columns', 'primary', 'secondary', 'cells']);
 const feedbackSignals = new Set(['error', 'actionError', 'actionSuccess', 'loadError', 'success', 'passwordError', 'emailError', 'reportError', 'commentError', 'conversationError']);
-for (const file of files(app).filter(file => file.endsWith('.component.ts') || file.endsWith('.routes.ts') || file.endsWith('admin-page.config.ts') || file.endsWith('marketplace.service.ts'))) {
+for (const file of files(app).filter(file => /(?:\.component\.ts|\.routes\.ts|admin-page\.config\.ts|marketplace\.service\.ts|mock-api\.service\.ts)$/.test(file))) {
   const component = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
   function inspectSource(node) {
     if (ts.isPropertyAssignment(node) && node.name.getText(component) === 'template' && (ts.isNoSubstitutionTemplateLiteral(node.initializer) || ts.isStringLiteral(node.initializer))) {
@@ -202,6 +209,11 @@ for (const file of files(app).filter(file => file.endsWith('.component.ts') || f
           inspectFeedback(argument, file);
         }
       }
+    }
+    if (file.endsWith('mock-api.service.ts') && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const method = node.expression.name.text;
+      const message = method === 'notFound' ? node.arguments[0] : method === 'fail' ? node.arguments[1] : undefined;
+      if (message && ts.isStringLiteral(message)) check(message.text, file);
     }
     ts.forEachChild(node, inspectSource);
   }

@@ -1825,6 +1825,16 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ["A mídia fica no fundo, atrás do texto e da foto do profissional.", "Le média apparaît en arrière-plan, derrière le texte et la photo du professionnel."],
   ["Os links aparecem abaixo do botão, dentro do banner.", "Les liens s’affichent sous le bouton, dans la bannière."],
   ["Exibir esta campanha", "Afficher cette campagne"],
+  ["Profissional não encontrado.", "Professionnel introuvable."],
+  ["Apenas clientes podem iniciar esta conversa.", "Seuls les clients peuvent démarrer cette conversation."],
+  ["Se a conta existir, enviaremos as instruções.", "Si le compte existe, nous enverrons les instructions."],
+  ["Senha atualizada.", "Mot de passe mis à jour."],
+  ["Proposta não encontrada.", "Proposition introuvable."],
+  ["Serviço personalizado. Consulte o escopo e combine os detalhes com o profissional.", "Service personnalisé. Consultez la prestation et convenez des détails avec le professionnel."],
+  ["Campanha não encontrada.", "Campagne introuvable."],
+  ["Produto não encontrado.", "Produit introuvable."],
+  ["Recurso de demonstração não encontrado.", "Cette fonctionnalité est indisponible dans la démo."],
+  ["Serviço ou profissional indisponível.", "Le service ou le professionnel est indisponible."],
 ];
 
 export const patterns: ReadonlyArray<readonly [pattern: RegExp, replacement: string]> = [

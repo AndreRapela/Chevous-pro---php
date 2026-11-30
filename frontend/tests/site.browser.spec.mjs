@@ -189,6 +189,43 @@ test('uma campanha publicada no serviço exibe um só banner e alterna a foto e 
   await expect(banner.getByRole('link', { name: 'View offers' })).toHaveAttribute('href', '/ajuda');
 });
 
+test('a prévia e o botão padrão da campanha acompanham o idioma da interface', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/promotions': [],
+    'GET /api/v1/admin/products': [],
+    'GET /api/v1/notifications': [],
+  });
+  await page.goto(`${origin}/admin/conteudo`);
+  const editor = page.locator('cvp-admin-store');
+  await editor.getByRole('button', { name: 'Add campaign' }).click();
+  const preview = editor.locator('.admin-campaign-preview');
+  const buttonLabel = editor.locator('[name=promotionCta]');
+
+  await expect(preview.getByRole('heading')).toHaveText('Campaign title');
+  await editor.locator('[name=promotionTitle]').fill('Black friday offer');
+  await expect(preview.getByRole('heading')).toHaveText('Black Friday offer');
+  await expect(preview.locator('small')).toHaveText('Campaign badge');
+  await expect(preview.locator('p')).toHaveText('Campaign description.');
+  await expect(preview.locator('article b')).toHaveText('View products →');
+  await expect(buttonLabel).toHaveValue('');
+  await expect(buttonLabel).toHaveAttribute('placeholder', 'View products');
+  await expect(editor.locator('[name=promotionImage]')).toHaveAttribute('placeholder', 'https://...');
+  await editor.locator('[name=promotionButtonPlacement]').selectOption('both');
+  await expect(preview.locator('.campaign-preview-below b')).toHaveText('View products →');
+
+  await page.locator('cvp-locale-controls .locale-trigger:visible').first().click();
+  await page.getByRole('button', { name: 'FR French' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr-FR');
+  await expect(preview.getByRole('heading')).toHaveText('Offre Black Friday');
+  await expect(preview.locator('small')).toHaveText('Badge de la campagne');
+  await expect(preview.locator('p')).toHaveText('Description de la campagne.');
+  await expect(preview.locator('article b')).toHaveText('Voir les produits →');
+  await expect(preview.locator('.campaign-preview-below b')).toHaveText('Voir les produits →');
+  await expect(buttonLabel).toHaveAttribute('placeholder', 'Voir les produits');
+});
+
 test('o administrador pode salvar uma campanha exclusiva para um serviço', async ({ page }) => {
   const saved = [];
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));

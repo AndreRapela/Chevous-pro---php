@@ -224,8 +224,8 @@ VALUES
 
 INSERT INTO messages (public_id, conversation_id, sender_id, message_type, body, created_at)
 VALUES
-    ('91000000-0000-4000-8000-000000000001', @conversation_id, @customer_id, 'text', 'Olá, Carlos! O interfone é o 42. Obrigada.', DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 DAY)),
-    ('91000000-0000-4000-8000-000000000002', @conversation_id, @provider_id, 'text', 'Olá, Mariana! Perfeito, estarei aí no horário combinado.', DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 DAY))
+    ('91000000-0000-4000-8000-000000000001', @conversation_id, @customer_id, 'text', 'Hi, Carlos! The intercom number is 42. Thank you.', DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 DAY)),
+    ('91000000-0000-4000-8000-000000000002', @conversation_id, @provider_id, 'text', 'Hi, Mariana! Perfect, I will be there at the agreed time.', DATE_SUB(UTC_TIMESTAMP(), INTERVAL 15 DAY))
 ON DUPLICATE KEY UPDATE body = VALUES(body);
 
 INSERT INTO reviews

@@ -23,13 +23,6 @@ final class TransactionalMailer
             'email.password_reset' => ['Réinitialisez votre mot de passe', 'Nous avons reçu une demande de réinitialisation de votre mot de passe.', 'Réinitialiser mon mot de passe'],
             'ignore' => 'Si vous n’avez pas fait cette demande, vous pouvez ignorer cet e-mail.',
         ],
-        'pt' => [
-            'email.verify' => ['Confirme seu e-mail', 'Confirme seu endereço de e-mail para ativar as ações da sua conta.', 'Confirmar e-mail'],
-            'email.change' => ['Confirme seu novo e-mail', 'Confirme este endereço para trocar o e-mail da sua conta ChezVoust Pro.', 'Confirmar novo e-mail'],
-            'email.code' => 'Digite este código de seis dígitos na página de confirmação. Ele vale por 15 minutos. Você também pode usar o link abaixo.',
-            'email.password_reset' => ['Redefina sua senha', 'Recebemos um pedido para redefinir sua senha.', 'Redefinir senha'],
-            'ignore' => 'Se você não solicitou esta ação, ignore este e-mail.',
-        ],
     ];
 
     public function __construct(private readonly array $config, private readonly HttpClient $http)

@@ -250,7 +250,7 @@ export class MarketplaceService {
     return {
       id: this.string(item['id']), placement, serviceId: this.string(item['serviceId']) || null,
       title: this.string(item['title'], home ? 'Produtos para sua casa' : ''),
-      subtitle: this.string(item['subtitle']), ctaLabel: this.string(item['ctaLabel'], home ? 'Ver produtos' : ''),
+      subtitle: this.string(item['subtitle']), ctaLabel: this.string(item['ctaLabel'], home ? 'View products' : ''),
       ctaUrl: this.string(item['ctaUrl'], home ? '/produtos' : ''), imageUrl: this.string(item['imageUrl']) || null,
       mediaType: this.string(item['mediaType'], 'image') === 'video' ? 'video' : 'image',
       mediaFrame: this.promotionFrame(item['mediaFrame']),
