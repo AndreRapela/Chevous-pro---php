@@ -4203,12 +4203,12 @@ body .home-discount-copy p {
 .admin-editor-form label, .admin-product-form label { display: grid; gap: .3rem; color: var(--ink-700); font-size: .78rem; font-weight: 750; }
 .admin-editor-form label small { color: var(--ink-500); font-weight: 500; }
 .admin-editor-form input[type="color"] { min-height: 2.75rem; padding: .25rem; }
-.campaign-media-field, .campaign-links-field { min-width: 0; margin: 0; padding: .8rem .9rem; border: 1px solid var(--ink-200); border-radius: .8rem; background: var(--brand-50); }
-.campaign-media-field legend, .campaign-links-field legend { padding-inline: .25rem; color: var(--ink-800); font-size: .8rem; font-weight: 850; }
-.campaign-media-field > p, .campaign-links-field > p { margin: 0 0 .65rem; color: var(--ink-500); font-size: .76rem; font-weight: 500; }
-.campaign-media-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .7rem; }
-.campaign-media-controls > span { min-width: 8rem; flex: 1 1 10rem; color: var(--ink-600); font-size: .75rem; font-weight: 600; overflow-wrap: anywhere; }
-.campaign-media-controls .text-button { width: auto; }
+.admin-media-field, .campaign-links-field { min-width: 0; margin: 0; padding: .8rem .9rem; border: 1px solid var(--ink-200); border-radius: .8rem; background: var(--brand-50); }
+.admin-media-field legend, .campaign-links-field legend { padding-inline: .25rem; color: var(--ink-800); font-size: .8rem; font-weight: 850; }
+.admin-media-field > p, .campaign-links-field > p { margin: 0 0 .65rem; color: var(--ink-500); font-size: .76rem; font-weight: 500; }
+.admin-media-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+.admin-media-controls > span { min-width: 8rem; flex: 1 1 10rem; color: var(--ink-600); font-size: .75rem; font-weight: 600; overflow-wrap: anywhere; }
+.admin-media-controls .text-button { width: auto; }
 .campaign-media-type { max-width: 14rem; }
 .campaign-link-row { display: grid; grid-template-columns: minmax(8rem, .8fr) minmax(12rem, 1.4fr) auto; gap: .65rem; align-items: end; margin-top: .65rem; }
 .campaign-link-row .text-button { min-height: 2.6rem; }

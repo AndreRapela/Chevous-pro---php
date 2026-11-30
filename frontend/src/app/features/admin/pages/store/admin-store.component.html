@@ -75,11 +75,11 @@
               <label class="span-two">Destino do botão<input data-cvp-no-localize name="promotionUrl" [(ngModel)]="promotionDraft.ctaUrl" [required]="promotionDraft.placement !== 'services' || !!promotionDraft.ctaLabel" maxlength="255" placeholder="/produtos">
                 @if (promotionDraft.placement === 'services') { <small>Deixe o texto e o destino em branco para manter o botão do serviço.</small> }
               </label>
-              <fieldset class="campaign-media-field span-two">
+              <fieldset class="admin-media-field span-two">
                 <legend>Imagem ou vídeo</legend>
                 <p>Escolha um arquivo do computador ou informe um endereço online. Use JPG, PNG ou WebP para imagens e MP4 ou WebM para vídeos.</p>
                 <p>Até 10 vídeos cadastrados. Cada vídeo pode ter no máximo 1 minuto.</p>
-                <div class="campaign-media-controls">
+                <div class="admin-media-controls">
                   <input #promotionMediaInput class="sr-only" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" (change)="selectPromotionMedia($event)">
                   <button class="btn btn-secondary btn-small" type="button" (click)="promotionMediaInput.click()">Procurar no computador</button>
                   <span>{{ promotionUploadFileName || (promotionDraft.imageUrl ? 'Mídia online ou arquivo atual' : 'Nenhum arquivo escolhido') }}</span>
@@ -228,11 +228,11 @@
     </section>
 
     <section class="portal-card admin-products-card" aria-labelledby="products-editor-title">
-      <div class="card-title-row"><div><span class="eyebrow">Rota /produtos</span><h2 id="products-editor-title">Produtos da loja</h2></div><button class="btn btn-primary btn-small" type="button" (click)="startNewProduct()">Adicionar produto</button></div>
+      <div class="card-title-row"><div><span class="eyebrow">Rota /produtos</span><h2 id="products-editor-title">Produtos da loja</h2></div><button class="btn btn-primary btn-small" type="button" (click)="startNewProduct()" [disabled]="saving()">Adicionar produto</button></div>
       @if (editingProduct()) {
         <form class="admin-product-form" #productForm="ngForm" (ngSubmit)="saveProduct(productForm.valid === true)">
-          <div class="card-title-row"><h3>{{ productDraft.id ? 'Editar produto' : 'Novo produto' }}</h3><button class="text-button" type="button" (click)="cancelProductEdit()">Fechar</button></div>
-          <div class="form-grid">
+          <div class="card-title-row"><h3>{{ productDraft.id ? 'Editar produto' : 'Novo produto' }}</h3><button class="text-button" type="button" (click)="cancelProductEdit()" [disabled]="saving()">Fechar</button></div>
+          <fieldset class="form-grid admin-product-fields" [disabled]="saving()">
             <label>Nome<input name="productName" [(ngModel)]="productDraft.name" required minlength="2" maxlength="160"></label>
             <label>Identificador da URL<input name="productSlug" [(ngModel)]="productDraft.slug" maxlength="180" placeholder="gerado pelo nome"></label>
             <label class="span-two">Descrição<textarea name="productDescription" [(ngModel)]="productDraft.shortDescription" maxlength="300" rows="3"></textarea></label>
@@ -240,11 +240,31 @@
             <label>Preço anterior<input name="productComparePrice" [(ngModel)]="productComparePrice" type="number" min="0.01" max="1000000" step="0.01" placeholder="Opcional"></label>
             <label>Estoque<input name="productStock" [(ngModel)]="productDraft.inventoryCount" type="number" min="0" max="1000000" step="1" required></label>
             <label>Selo<input name="productBadge" [(ngModel)]="productDraft.badgeText" maxlength="80" placeholder="Ex.: Mais vendido"></label>
-            <label class="span-two">URL da imagem<input data-cvp-no-localize name="productImage" [(ngModel)]="productDraft.imageUrl" maxlength="1024" placeholder="/images/product.webp"></label>
+            <fieldset class="admin-media-field span-two">
+              <legend>Imagem do produto</legend>
+              <p id="product-image-formats">JPG, PNG ou WebP, até 25 MB.</p>
+              <div class="admin-media-controls">
+                <input #productImageInput type="file" name="productImageFile" [accept]="productImageAccept" hidden (change)="selectProductImage($event)">
+                <button class="btn btn-secondary btn-small" type="button" aria-describedby="product-image-formats" (click)="productImageInput.click()">Procurar no computador</button>
+                @if (productImageFile; as file) {
+                  <span data-cvp-no-localize>{{ file.name }}</span>
+                }
+                @if (productImagePreviewUrl) {
+                  <button class="text-button" type="button" (click)="clearProductImage()">Remover imagem</button>
+                }
+              </div>
+              @if (productImageError(); as message) {
+                <small class="product-image-error field-error" role="alert">{{ localization.translate(message) }}</small>
+              }
+              <label>URL da imagem<input data-cvp-no-localize name="productImage" [(ngModel)]="productDraft.imageUrl" (ngModelChange)="resetProductImageSelection()" maxlength="1024" placeholder="/images/product.webp"></label>
+              @if (productImagePreviewUrl; as imageUrl) {
+                <img class="product-image-preview" [src]="imageUrl" alt="Prévia da imagem do produto">
+              }
+            </fieldset>
             <label>Ordem de exibição<input name="productOrder" [(ngModel)]="productDraft.sortOrder" type="number" min="0" max="999" step="1"></label>
             <div class="admin-checks"><label class="toggle-line"><input name="productFeatured" [(ngModel)]="productDraft.featured" type="checkbox"> Produto em destaque</label><label class="toggle-line"><input name="productActive" [(ngModel)]="productDraft.active" type="checkbox"> Produto publicado</label></div>
-          </div>
-          <div class="card-actions"><button class="btn btn-secondary" type="button" (click)="cancelProductEdit()">Cancelar</button><button class="btn btn-primary" type="submit" [disabled]="saving() || productForm.invalid">{{ saving() ? 'Salvando…' : 'Salvar produto' }}</button></div>
+          </fieldset>
+          <div class="card-actions"><button class="btn btn-secondary" type="button" (click)="cancelProductEdit()" [disabled]="saving()">Cancelar</button><button class="btn btn-primary" type="submit" [disabled]="saving() || productForm.invalid">{{ saving() ? 'Salvando…' : 'Salvar produto' }}</button></div>
         </form>
       }
 
@@ -255,7 +275,7 @@
             <article>
               <div class="admin-product-thumb" data-cvp-no-localize>@if (product.imageUrl) { <img [src]="product.imageUrl" alt=""> } @else { <span aria-hidden="true">⌂</span> }</div>
               <div class="admin-product-info" data-cvp-no-localize><div><strong>{{ product.name | appCatalogText }}</strong>@if (product.badgeText) { <span>{{ product.badgeText | appCatalogText }}</span> }</div><small>{{ (product.shortDescription || 'Sem descrição') | appCatalogText }}</small><b>{{ product.priceCents / 100 | appMoney:product.currency }}</b></div>
-              <div class="admin-product-meta"><span class="admin-status" [class]="product.active ? 'admin-status success' : 'admin-status neutral'">{{ product.active ? 'Publicado' : 'Oculto' }}</span><small>{{ product.inventoryCount }} em estoque</small><button class="btn btn-secondary btn-small" type="button" (click)="editProduct(product)">Editar</button></div>
+              <div class="admin-product-meta"><span class="admin-status" [class]="product.active ? 'admin-status success' : 'admin-status neutral'">{{ product.active ? 'Publicado' : 'Oculto' }}</span><small>{{ product.inventoryCount }} em estoque</small><button class="btn btn-secondary btn-small" type="button" (click)="editProduct(product)" [disabled]="saving()">Editar</button></div>
             </article>
           }
         </div>

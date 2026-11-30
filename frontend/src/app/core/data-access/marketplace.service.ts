@@ -191,12 +191,13 @@ export class MarketplaceService {
   reportContent(contentType: 'professional_comment' | 'review' | 'message', contentId: string, reason: string) { return this.api.post<unknown>('content-reports', { contentType, contentId, reason }); }
   adminCreateService(payload: Record<string, unknown>) { return this.api.post<unknown>('admin/services', payload); }
   adminPromotions() { return this.api.get<unknown[]>('admin/promotions').pipe(map((items) => items.map((item) => this.promotionModel(item)))); }
-  adminUploadPromotionMedia(file: File) {
+  adminUploadPromotionMedia(file: File, expectedMediaType?: 'image') {
     if (environment.useMockApi) {
       return of({ url: URL.createObjectURL(file), mediaType: file.type.startsWith('video/') ? 'video' as const : 'image' as const, videoDurationMs: null });
     }
     const form = new FormData();
     form.append('media', file, file.name);
+    if (expectedMediaType) form.append('mediaType', expectedMediaType);
     return this.api.upload<{ url: string; mediaType: 'image' | 'video'; videoDurationMs: number | null }>('admin/promotion-media', form);
   }
   adminCreatePromotion(payload: Record<string, unknown>) { return this.api.post<unknown>('admin/promotions', payload); }

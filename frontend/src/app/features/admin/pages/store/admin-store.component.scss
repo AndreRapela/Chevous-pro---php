@@ -4,7 +4,18 @@
 .campaign-identification { display: grid; gap: .2rem; min-width: 0; }
 .campaign-identification small { color: var(--ink-600); font-size: .74rem; }
 .campaign-order { color: var(--ink-600); font-size: .8rem; }
-.campaign-form-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.campaign-form-fields, .admin-product-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.product-image-error { display: block; margin-bottom: .65rem; }
+.product-image-preview {
+  display: block;
+  width: min(100%, 12rem);
+  aspect-ratio: 4 / 3;
+  margin-top: .65rem;
+  object-fit: contain;
+  border: 1px solid var(--ink-200);
+  border-radius: .7rem;
+  background: var(--surface);
+}
 .campaign-framing { display: grid; gap: .65rem; margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--ink-200); }
 .campaign-framing .campaign-range { grid-template-columns: minmax(7rem, auto) minmax(0, 1fr) 2.65rem; align-items: center; }
 .campaign-range input[type="range"] { min-height: 1.6rem; width: 100%; padding: 0; accent-color: var(--brand-700); }

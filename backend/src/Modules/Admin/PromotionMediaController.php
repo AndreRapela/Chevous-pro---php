@@ -45,8 +45,10 @@ final class PromotionMediaController extends Controller
         }
 
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($temporaryPath);
-        if (!is_string($mime) || !isset(self::MIME_EXTENSIONS[$mime])) {
-            throw new ApiException(422, 'INVALID_PROMOTION_MEDIA_TYPE', 'Envie uma imagem JPG, PNG ou WebP, ou um vídeo MP4 ou WebM.');
+        $imageOnly = ($request->body['mediaType'] ?? null) === 'image';
+        if (!is_string($mime) || !isset(self::MIME_EXTENSIONS[$mime]) || ($imageOnly && !str_starts_with($mime, 'image/'))) {
+            $message = $imageOnly ? 'Envie uma imagem JPG, PNG ou WebP.' : 'Envie uma imagem JPG, PNG ou WebP, ou um vídeo MP4 ou WebM.';
+            throw new ApiException(422, 'INVALID_PROMOTION_MEDIA_TYPE', $message);
         }
         $isVideo = str_starts_with($mime, 'video/');
         $duration = $isVideo ? PromotionVideo::requireDuration(PromotionVideo::duration($temporaryPath, self::MIME_EXTENSIONS[$mime])) : null;

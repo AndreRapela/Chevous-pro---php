@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, defer, forkJoin, map, of, switchMap, tap } from 'rxjs';
@@ -31,6 +32,7 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   private readonly marketplace = inject(MarketplaceService);
   protected readonly localization = inject(LocalizationService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly promotionTitleField = viewChild<ElementRef<HTMLInputElement>>('promotionTitleField');
   readonly promotionPoster = viewChild<CampaignPosterComponent>('promotionPoster');
   readonly promotionOptimizer = viewChild<CampaignVideoOptimizerComponent>('promotionOptimizer');
@@ -53,6 +55,10 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   productDraft: ProductDraft = this.emptyProduct();
   productPrice: number | null = null;
   productComparePrice: number | null = null;
+  protected readonly productImageAccept = 'image/jpeg,image/png,image/webp';
+  protected readonly productImageError = signal('');
+  protected productImageFile: File | null = null;
+  private productImageObjectUrl = '';
   promotionUploadFile: File | null = null;
   promotionUploadFileName = '';
   promotionLocalPreviewUrl = '';
@@ -68,7 +74,10 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     return !!selected && !this.campaignServices().some((service) => service.id === selected);
   }
 
-  ngOnDestroy(): void { this.releasePromotionPreview(); }
+  ngOnDestroy(): void {
+    this.releasePromotionPreview();
+    this.resetProductImageSelection();
+  }
 
   ngOnInit(): void { this.load(); }
 
@@ -299,8 +308,17 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     this.promotionDraft.secondaryLinks = (this.promotionDraft.secondaryLinks ?? []).filter((_, current) => current !== index);
   }
 
-  startNewProduct(): void { this.productDraft = this.emptyProduct(); this.productPrice = null; this.productComparePrice = null; this.editingProduct.set(true); this.clearMessages(); }
+  startNewProduct(): void {
+    this.resetProductImageSelection();
+    this.productDraft = this.emptyProduct();
+    this.productPrice = null;
+    this.productComparePrice = null;
+    this.editingProduct.set(true);
+    this.clearMessages();
+  }
+
   editProduct(product: Product): void {
+    this.resetProductImageSelection();
     this.productDraft = {
       ...product,
       name: this.localization.translate(product.name, true),
@@ -312,7 +330,45 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     this.editingProduct.set(true);
     this.clearMessages();
   }
-  cancelProductEdit(): void { this.editingProduct.set(false); }
+  cancelProductEdit(): void {
+    this.resetProductImageSelection();
+    this.editingProduct.set(false);
+  }
+
+  protected get productImagePreviewUrl(): string {
+    return this.productImageObjectUrl || this.productDraft.imageUrl?.trim() || '';
+  }
+
+  protected selectProductImage(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    input.value = '';
+    if (!this.productImageAccept.split(',').includes(file.type)) {
+      this.productImageError.set('Envie uma imagem JPG, PNG ou WebP.');
+      return;
+    }
+    if (file.size === 0 || file.size > MAX_CAMPAIGN_UPLOAD) {
+      this.productImageError.set('O arquivo deve ter no máximo 25 MB.');
+      return;
+    }
+    this.resetProductImageSelection();
+    this.productImageObjectUrl = URL.createObjectURL(file);
+    this.productImageFile = file;
+    this.productDraft.imageUrl = null;
+  }
+
+  protected clearProductImage(): void {
+    this.resetProductImageSelection();
+    this.productDraft.imageUrl = null;
+  }
+
+  protected resetProductImageSelection(): void {
+    if (this.productImageObjectUrl) URL.revokeObjectURL(this.productImageObjectUrl);
+    this.productImageObjectUrl = '';
+    this.productImageFile = null;
+    this.productImageError.set('');
+  }
 
   saveProduct(valid: boolean): void {
     if (!valid || this.saving() || this.productPrice == null) return;
@@ -321,16 +377,31 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
       name: this.productDraft.name.trim(), slug: this.productDraft.slug.trim() || undefined,
       shortDescription: this.productDraft.shortDescription.trim() || null, priceCents: Math.round(this.productPrice * 100),
       compareAtPriceCents: this.productComparePrice == null ? null : Math.round(this.productComparePrice * 100),
-      currency: this.productDraft.currency, imageUrl: this.productDraft.imageUrl?.trim() || null,
+      currency: this.productDraft.currency,
       badgeText: this.productDraft.badgeText.trim() || null,
       inventoryCount: Number(this.productDraft.inventoryCount) || 0, featured: this.productDraft.featured,
       active: this.productDraft.active, sortOrder: Number(this.productDraft.sortOrder) || 0
     };
-    const request = this.productDraft.id
-      ? this.marketplace.adminUpdateProduct(this.productDraft.id, payload)
-      : this.marketplace.adminCreateProduct(payload);
-    request.subscribe({
-      next: () => { this.success.set(this.productDraft.id ? 'Produto atualizado.' : 'Produto criado e adicionado à loja.'); this.saving.set(false); this.editingProduct.set(false); this.load(); },
+    const id = this.productDraft.id;
+    const file = this.productImageFile;
+    const image = file
+      ? this.marketplace.adminUploadPromotionMedia(file, 'image').pipe(map((media) => {
+          if (media.mediaType !== 'image') throw new Error('Envie uma imagem JPG, PNG ou WebP.');
+          this.productDraft.imageUrl = media.url;
+          this.resetProductImageSelection();
+          return media.url;
+        }))
+      : of(this.productDraft.imageUrl?.trim() || null);
+    image.pipe(
+      switchMap((imageUrl) => id ? this.marketplace.adminUpdateProduct(id, { ...payload, imageUrl }) : this.marketplace.adminCreateProduct({ ...payload, imageUrl })),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: () => {
+        this.success.set(id ? 'Produto atualizado.' : 'Produto criado e adicionado à loja.');
+        this.saving.set(false);
+        this.editingProduct.set(false);
+        this.load();
+      },
       error: (failure: Error) => this.failSave(failure)
     });
   }

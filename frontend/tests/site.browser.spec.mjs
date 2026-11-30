@@ -252,6 +252,54 @@ test('o administrador pode salvar uma campanha exclusiva para um serviço', asyn
   expect(saved).toMatchObject([{ placement: 'services', serviceId: 'electrical', ctaLabel: null, ctaUrl: null }]);
 });
 
+test('o editor de produtos pré-visualiza uma imagem local e reaproveita o upload ao tentar salvar novamente', async ({ page }) => {
+  const product = { id: 'fixture-product', name: 'Fixture washer', slug: 'fixture-washer', priceCents: 4000, imageUrl: '/images/promo-laundry-discount-v1.webp' };
+  const uploadedUrl = '/images/perfil-eletricista-rafael-nunes-640.jpg';
+  const uploads = [];
+  const saved = [];
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/promotions': [],
+    'GET /api/v1/admin/products': [product],
+    'GET /api/v1/notifications': [],
+    'POST /api/v1/admin/promotion-media': (request) => {
+      uploads.push(request.postData());
+      return { url: uploadedUrl, mediaType: 'image', videoDurationMs: null };
+    },
+  });
+  await page.route('**/api/v1/admin/products/fixture-product', (route) => {
+    saved.push(route.request().postDataJSON());
+    return saved.length === 1
+      ? route.fulfill({ status: 422, json: { error: { message: 'Try again.' } } })
+      : route.fulfill({ json: { data: product } });
+  });
+  await page.goto(`${origin}/admin/conteudo`);
+  await page.locator('.admin-product-list').getByRole('button', { name: 'Edit', exact: true }).click();
+  const form = page.locator('.admin-product-form');
+  const preview = form.getByRole('img', { name: 'Product image preview' });
+  await expect(preview).toHaveAttribute('src', product.imageUrl);
+
+  const chooser = page.waitForEvent('filechooser');
+  await form.getByRole('button', { name: 'Browse files' }).click();
+  await (await chooser).setFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
+  await expect(form.getByRole('alert')).toHaveText('Upload a JPG, PNG or WebP image.');
+  await expect(preview).toHaveAttribute('src', product.imageUrl);
+
+  const filename = 'promo-laundry-discount-v1.webp';
+  await form.locator('[name=productImageFile]').setInputFiles(resolve(build, 'images', filename));
+  await expect(preview).toHaveAttribute('src', /^blob:/);
+  await expect(form.getByText(filename, { exact: true })).toBeVisible();
+  expect(uploads).toHaveLength(0);
+  await form.getByRole('button', { name: 'Save product' }).click();
+  await expect(preview).toHaveAttribute('src', uploadedUrl);
+  await form.getByRole('button', { name: 'Save product' }).click();
+  await expect(form).toHaveCount(0);
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0]).toContain('name="mediaType"');
+  expect(saved.map(({ imageUrl }) => imageUrl)).toEqual([uploadedUrl, uploadedUrl]);
+});
+
 test('a reserva usa a duração padrão no preço e na agenda sem mostrar horas', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('cvp_has_session', '1');
