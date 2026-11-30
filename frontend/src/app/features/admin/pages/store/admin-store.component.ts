@@ -7,7 +7,6 @@ import { MarketplaceService } from '../../../../core/data-access/marketplace.ser
 import { LocalizationService } from '../../../../core/localization/localization.service';
 import { DEFAULT_HOME_PROMOTION_BADGE, Product, Promotion, PromotionEffects, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
 import { PageHeaderComponent, StatePanelComponent } from '../../../../shared/components';
-import { HomePromotionBannerComponent } from '../../../../shared/components/home-promotion-banner/home-promotion-banner.component';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
 import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
 import { LocalizedCatalogTextPipe, LocalizedMoneyPipe } from '../../../../shared/localization/localized-format.pipe';
@@ -20,13 +19,14 @@ import { MAX_CAMPAIGN_UPLOAD, MAX_CAMPAIGN_VIDEO_INPUT } from './campaign-media-
 import { CampaignPosterComponent } from './campaign-poster.component';
 import { CampaignVideoOptimizerComponent } from './campaign-video-optimizer.component';
 import { campaignVideoDuration } from './campaign-video-duration';
+import { HomeCampaignPreviewComponent } from './home-campaign-preview.component';
 
 type ProductDraft = Omit<Product, 'id'> & { id?: string };
 
 @Component({
   selector: 'cvp-admin-store',
   standalone: true,
-  imports: [FormsModule, RouterLink, HomePromotionBannerComponent, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionEffectsComponent, PromotionMediaComponent, CampaignEffectsEditorComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
+  imports: [FormsModule, RouterLink, HomeCampaignPreviewComponent, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionEffectsComponent, PromotionMediaComponent, CampaignEffectsEditorComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
   templateUrl: './admin-store.component.html',
   styleUrl: './admin-store.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -80,16 +80,16 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   }
   protected get homePreview(): PromotionDraft {
     const draft = this.promotionDraft;
-    const title = draft.title.trim();
+    const published = promotionPayload({ ...draft, imageUrl: this.promotionPreviewUrl });
     return {
       ...draft,
-      title: title || this.localization.translate('Campaign title'),
-      badgeText: draft.badgeText.trim() || (title ? DEFAULT_HOME_PROMOTION_BADGE : this.localization.translate('Campaign badge')),
-      subtitle: draft.subtitle.trim() || (title ? '' : this.localization.translate('Campaign description.')),
-      ctaLabel: draft.ctaLabel.trim() || this.localization.translate('View products'),
-      imageUrl: this.promotionPreviewUrl || null,
-      secondaryLinks: draft.secondaryLinks?.filter((link) => link.label.trim() && link.url.trim()),
-      termsText: draft.termsText.trim(),
+      ...published,
+      title: published.title || this.localization.translate('Campaign title'),
+      badgeText: published.badgeText ?? (published.title ? DEFAULT_HOME_PROMOTION_BADGE : this.localization.translate('Campaign badge')),
+      subtitle: published.subtitle ?? (published.title ? '' : this.localization.translate('Campaign description.')),
+      ctaLabel: published.ctaLabel ?? 'View products',
+      ctaUrl: published.ctaUrl ?? '/produtos',
+      termsText: published.termsText ?? '',
     };
   }
   get campaignServiceMissing(): boolean {

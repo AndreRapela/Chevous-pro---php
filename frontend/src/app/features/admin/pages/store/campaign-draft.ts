@@ -13,7 +13,7 @@ export const DISABLED_EFFECTS: PromotionEffects = {
   band: { ...DEFAULT_HOME_EFFECTS.band, enabled: false },
 };
 
-export function promotionPayload(draft: PromotionDraft): Record<string, unknown> {
+export function promotionPayload(draft: PromotionDraft) {
   return {
     placement: draft.placement ?? 'home', serviceId: draft.placement === 'services' ? draft.serviceId || null : null,
     title: draft.title.trim(), subtitle: draft.subtitle.trim() || null,

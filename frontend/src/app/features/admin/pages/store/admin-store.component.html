@@ -196,8 +196,8 @@
             <button class="btn btn-primary" type="submit" [disabled]="saving() || promotionForm.invalid || !!cutoutSource() || promotionOptimizer()?.blocksSave()">{{ saving() ? 'Salvando…' : 'Salvar campanha' }}</button>
           </form>
           <div class="admin-campaign-preview">
-            <span>Prévia</span>
             @if (promotionDraft.placement === 'services') {
+              <span>Prévia</span>
               <article [class.has-framed-media]="!!promotionPreviewUrl && !!effectiveMediaFrame"
                 [class.has-media-background]="!!promotionPreviewUrl && effectiveMediaFrame?.layout === 'background'"
                 [style.--preview-bg]="promotionDraft.backgroundColor" [style.color]="promotionDraft.textColor">
@@ -220,7 +220,7 @@
                 }
               </article>
             } @else {
-              <cvp-home-promotion-banner [campaign]="homePreview" [posterUrl]="promotionPoster()?.previewUrl()" [preview]="true" />
+              <cvp-home-campaign-preview [campaign]="homePreview" [posterUrl]="promotionPoster()?.previewUrl()" />
             }
           </div>
         </div>

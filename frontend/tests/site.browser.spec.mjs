@@ -261,7 +261,7 @@ test('a prévia e o botão padrão da campanha acompanham o idioma da interface'
   await expect(buttonLabel).toHaveAttribute('placeholder', 'Voir les produits');
 });
 
-test('o administrador pode publicar efeitos da campanha com as cores e posições da prévia', async ({ page }) => {
+test('a campanha personalizada preserva mídia, efeitos e links da prévia quando publicada', async ({ page }) => {
   let saved;
   const portraitUrl = '/fixtures/campaign-portrait.svg';
   await page.route(`**${portraitUrl}`, route => route.fulfill({
@@ -298,33 +298,59 @@ test('o administrador pode publicar efeitos da campanha com as cores e posiçõe
   await form.getByRole('slider', { name: 'Band opacity' }).fill('65');
   await expect(preview.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
   await expect(preview.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
+  await expect(preview.locator('.home-discount-art img')).toHaveCSS('object-fit', 'contain');
+  await form.locator('[name=promotionLayout]').selectOption('background');
+  await form.locator('[name=promotionSize]').fill('82');
+  await form.locator('[name=promotionPositionX]').fill('77');
+  await form.locator('[name=promotionPositionY]').fill('32');
+  await form.locator('[name=promotionButtonPlacement]').selectOption('both');
+  await form.getByRole('button', { name: 'Add a link', exact: true }).click();
+  const linkRow = form.locator('.campaign-link-row');
+  await linkRow.getByRole('textbox').first().fill(' More offers ');
+  await linkRow.getByRole('textbox').last().fill(' /produtos ');
+  await linkRow.getByRole('combobox').selectOption('both');
+  await form.locator('[name=promotionTerms]').fill(' While stocks last. ');
+  await form.locator('[name=promotionBackground]').fill('#22536d');
+  await form.locator('[name=promotionText]').fill('#fffde3');
+  await expect(preview.locator('.home-discount-art img')).toHaveCSS('object-position', '77% 32%');
+  await expect(preview.locator('.campaign-links-inside a')).toHaveText('More offers');
+  await expect(preview.locator('.home-discount-cta')).toHaveText('View products →');
   const measure = async (banner) => {
     const portrait = banner.locator('.home-discount-art img');
     await expect(portrait).toHaveJSProperty('naturalHeight', 540);
-    await expect(portrait).toHaveCSS('object-fit', 'contain');
+    await expect(portrait).toHaveCSS('object-fit', 'cover');
     return banner.evaluate((article) => {
-      article.parentElement.style.width = '340px';
       const frame = article.getBoundingClientRect();
       const position = (selector) => {
-        const box = article.querySelector(selector).getBoundingClientRect();
-        return [box.left - frame.left, box.top - frame.top, box.width, box.height];
+        const box = article.parentElement.querySelector(selector).getBoundingClientRect();
+        return [box.left - frame.left, box.top - frame.top, box.width, box.height].map(Math.round);
       };
-      const artwork = position('.home-discount-art img');
       return {
-        size: [frame.width, frame.height], artwork, copy: position('.home-discount-copy'),
+        size: [frame.width, frame.height], artwork: position('.home-discount-art img'), copy: position('.home-discount-copy'),
         circle: position('.promotion-effect-circle'), button: position('.home-discount-cta'),
-        background: getComputedStyle(article).backgroundImage,
+        insideLink: position('.campaign-links-inside a'),
+        outsideButton: position('.home-promotion-actions a'),
+        outsideLink: position('.home-promotion-links a'),
+        terms: position('.home-discount-terms'),
+        background: getComputedStyle(article).backgroundColor,
+        text: getComputedStyle(article.querySelector('h3')).color,
       };
     });
   };
-  const previewLayout = await measure(preview);
-  expect(previewLayout.artwork[1] + previewLayout.artwork[3]).toBeLessThanOrEqual(previewLayout.size[1]);
+  const fullSize = page.getByRole('dialog', { name: 'Home page preview' });
+  await page.getByRole('button', { name: 'View full-size preview' }).click();
+  await expect(fullSize).toBeVisible();
+  const previewLayout = await measure(fullSize.locator('article'));
+  await page.keyboard.press('Escape');
+  await expect(fullSize).not.toBeVisible();
   await form.getByRole('button', { name: 'Save campaign' }).click();
   await expect(form).toHaveCount(0);
   expect(saved.effects).toMatchObject({
     circle: { enabled: true, color: '#f26077', x: 76 },
     band: { enabled: true, color: '#a8cfb8', width: 35, opacity: 65 },
   });
+  expect(saved.mediaFrame).toMatchObject({ layout: 'background', size: 82, x: 77, y: 32 });
+  expect(saved.secondaryLinks).toEqual([{ label: 'More offers', url: '/produtos', placement: 'both' }]);
 
   await page.goto(origin);
   const banner = page.locator('.home-discount-banner.has-custom-effects');
@@ -332,6 +358,7 @@ test('o administrador pode publicar efeitos da campanha com as cores e posiçõe
   await expect(banner.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
   await expect(banner.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
   expect(await measure(banner)).toEqual(previewLayout);
+  await expect(banner.locator('.campaign-links-inside a')).toHaveAttribute('href', '/produtos');
   expect(await banner.evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
 });
 
@@ -350,8 +377,7 @@ test('a lavadora ocupa a coluna de arte na home e na prévia', async ({ page }) 
     'GET /api/v1/home': { promotions: [campaign], services: [], categories: [], professionals: [] },
   });
   await page.setViewportSize({ width: 590, height: 860 });
-  const measure = async (banner, width) => {
-    await banner.evaluate((article, width) => { article.parentElement.style.width = width + 'px'; }, width);
+  const measure = async (banner) => {
     const image = banner.locator('.home-discount-art img');
     await expect(image).toHaveJSProperty('naturalWidth', 720);
     return image.evaluate((element) => {
@@ -362,28 +388,40 @@ test('a lavadora ocupa a coluna de arte na home e na prévia', async ({ page }) 
         columnWidth: Math.round(column.width),
         top: Math.round(imageBox.top - column.top),
         bottom: Math.round(imageBox.bottom - column.bottom),
+        bannerWidth: Math.round(element.closest('article').getBoundingClientRect().width),
       };
     });
   };
 
   await page.goto(origin);
   const homeBanner = page.locator('.home-discount-banner');
-  const homeLayout = await measure(homeBanner, 420);
+  const homeLayout = await measure(homeBanner);
   expect(homeLayout.width).toBeGreaterThan(homeLayout.columnWidth * 1.3);
   expect(homeLayout.top).toBeGreaterThanOrEqual(0);
   expect(homeLayout.bottom).toBe(0);
   await page.setViewportSize({ width: 1280, height: 860 });
-  const desktopLayout = await measure(homeBanner, 900);
+  const desktopLayout = await measure(homeBanner);
   expect(desktopLayout.width).toBeGreaterThan(homeLayout.width);
   expect(desktopLayout.top).toBeGreaterThanOrEqual(0);
 
   await page.setViewportSize({ width: 590, height: 860 });
   await page.goto(`${origin}/admin/conteudo`);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const preview = page.locator('.admin-campaign-preview .home-discount-banner');
-  expect(await measure(preview, 420)).toEqual(homeLayout);
+  const inline = page.locator('.preview-pane cvp-home-promotion-banner');
+  await expect(inline).toHaveCSS('width', homeLayout.bannerWidth + 'px');
+  const openPreview = page.getByRole('button', { name: 'View full-size preview' });
+  await openPreview.click();
+  const preview = page.getByRole('dialog', { name: 'Home page preview' });
+  expect(await measure(preview.locator('article'))).toEqual(homeLayout);
+  await preview.getByRole('button', { name: 'Close' }).click();
   await page.setViewportSize({ width: 1280, height: 860 });
-  expect(await measure(preview, 900)).toEqual(desktopLayout);
+  await expect(inline).toHaveCSS('width', desktopLayout.bannerWidth + 'px');
+  const panel = page.locator('.preview-pane');
+  expect(await inline.evaluate((banner) => banner.getBoundingClientRect().width)).toBeLessThan(desktopLayout.bannerWidth);
+  expect(await inline.evaluate((banner) => banner.getBoundingClientRect().width))
+    .toBeCloseTo(await panel.evaluate((element) => element.getBoundingClientRect().width), 1);
+  await openPreview.click();
+  expect(await measure(preview.locator('article'))).toEqual(desktopLayout);
 });
 
 test('o administrador pode salvar uma campanha exclusiva para um serviço', async ({ page }) => {

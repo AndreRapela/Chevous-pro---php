@@ -1444,6 +1444,8 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ['Exibir esta campanha na home', 'Show this campaign on the home page'],
   ['Salvar campanha', 'Save campaign'],
   ['Prévia', 'Preview'],
+  ['Prévia da página inicial', 'Home page preview'],
+  ['Ver prévia em tamanho real', 'View full-size preview'],
   ['Rota /produtos', '/produtos route'],
   ['Produtos da loja', 'Store products'],
   ['Adicionar produto', 'Add product'],
