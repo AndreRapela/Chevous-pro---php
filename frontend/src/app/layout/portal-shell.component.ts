@@ -63,7 +63,7 @@ const NAVIGATION: Record<string, NavItem[]> = {
       <div class="portal-content">
         <header class="portal-header">
           @if (portal === 'admin') {
-            <a class="btn btn-secondary btn-small portal-site-link" routerLink="/">Ver site</a>
+            <cvp-brand class="portal-header-brand" />
           } @else {
             <div><span class="mobile-context">{{ contextLabel }}</span></div>
           }

@@ -579,7 +579,8 @@ input.range { min-height: 1.5rem; padding: 0; border: 0; accent-color: var(--bra
 .portal-sidebar { display: none; }
 .portal-content { min-width: 0; padding-bottom: 5rem; }
 .portal-header { height: 4rem; display: flex; align-items: center; justify-content: space-between; padding: 0 1rem; border-bottom: 1px solid var(--ink-200); background: #fff; }
-.portal-site-link { flex-shrink: 0; white-space: nowrap; }
+.portal-header-brand { flex-shrink: 0; }
+.portal-header-brand .brand-logo { width: 4.75rem; }
 .mobile-context { color: var(--ink-600); font-size: .82rem; font-weight: 800; }
 .portal-user { display: flex; align-items: center; gap: .45rem; }
 .portal-user-name { display: none; }

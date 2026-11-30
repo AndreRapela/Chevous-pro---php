@@ -208,15 +208,16 @@ test('o administrador pode abrir a home pública pelo cabeçalho no celular', as
     'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
   });
   await page.goto(`${origin}/admin`);
-  const viewSite = page.getByRole('link', { name: 'View site', exact: true });
-  await expect(viewSite).toBeInViewport();
-  await viewSite.click();
+  const logoLink = page.locator('.portal-header').getByRole('link', { name: 'ChezVoust Pro, home', exact: true });
+  await expect(logoLink).toBeInViewport();
+  await expect(logoLink.locator('.brand-logo')).toHaveCSS('mask-image', /pro-logo\.svg/);
+  await logoLink.click();
   await expect(page).toHaveURL(`${origin}/`);
   const account = page.locator('.public-bottom-nav a[href="/admin"]');
   await expect(account).toBeInViewport();
   await account.click();
   await expect(page).toHaveURL(`${origin}/admin`);
-  await expect(viewSite).toBeInViewport();
+  await expect(logoLink).toBeInViewport();
 });
 
 test('a prévia e o botão padrão da campanha acompanham o idioma da interface', async ({ page }) => {
