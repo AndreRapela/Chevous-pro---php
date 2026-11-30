@@ -1387,6 +1387,7 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ['Site e loja | Admin', 'Site et boutique | Administrateur'],
   ['Conteúdo do site', 'Contenu du site'],
   ['Site e loja', 'Site et boutique'],
+  ['Ver site', 'Voir le site'],
   ['Edite a publicidade da home e todos os produtos exibidos na loja.', 'Modifiez la publicité de l’accueil et tous les produits affichés dans la boutique.'],
   ['Abrir loja', 'Ouvrir la boutique'],
   ['Outdoor inicial protegido', 'Bannière d’accueil protégée'],

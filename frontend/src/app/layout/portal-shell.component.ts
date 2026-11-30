@@ -62,7 +62,11 @@ const NAVIGATION: Record<string, NavItem[]> = {
       </aside>
       <div class="portal-content">
         <header class="portal-header">
-          <div><span class="mobile-context">{{ contextLabel }}</span></div>
+          @if (portal === 'admin') {
+            <a class="btn btn-secondary btn-small portal-site-link" routerLink="/">Ver site</a>
+          } @else {
+            <div><span class="mobile-context">{{ contextLabel }}</span></div>
+          }
           <div class="portal-user">
             <div class="notification-center">
               <button class="icon-button notification-trigger" type="button" [attr.aria-label]="notificationsOpen() ? 'Fechar notificações' : 'Abrir notificações'" [attr.aria-expanded]="notificationsOpen()" aria-controls="notification-panel" (click)="toggleNotifications()">

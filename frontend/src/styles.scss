@@ -579,6 +579,7 @@ input.range { min-height: 1.5rem; padding: 0; border: 0; accent-color: var(--bra
 .portal-sidebar { display: none; }
 .portal-content { min-width: 0; padding-bottom: 5rem; }
 .portal-header { height: 4rem; display: flex; align-items: center; justify-content: space-between; padding: 0 1rem; border-bottom: 1px solid var(--ink-200); background: #fff; }
+.portal-site-link { flex-shrink: 0; white-space: nowrap; }
 .mobile-context { color: var(--ink-600); font-size: .82rem; font-weight: 800; }
 .portal-user { display: flex; align-items: center; gap: .45rem; }
 .portal-user-name { display: none; }
@@ -3107,6 +3108,8 @@ body .messages-page .chat-day { margin: .15rem 0 .4rem; font-size: .82rem !impor
   .portal-header > div:first-child { display: none; }
   .portal-header .portal-user { width: 100%; justify-content: space-between; }
   .portal-header .portal-user > .btn { white-space: nowrap; }
+  .admin-layout .portal-header { gap: .5rem; }
+  .admin-layout .portal-header .portal-user { width: auto; flex-wrap: wrap; justify-content: flex-end; }
 }
 
 /* A marca, a navegação e a conta são três grupos, não uma fila encostada à direita. */

@@ -189,6 +189,27 @@ test('uma campanha publicada no serviço exibe um só banner e alterna a foto e 
   await expect(banner.getByRole('link', { name: 'View offers' })).toHaveAttribute('href', '/ajuda');
 });
 
+test('o administrador pode abrir a home pública pelo cabeçalho no celular', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/dashboard': {},
+    'GET /api/v1/notifications': [],
+    'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
+  });
+  await page.goto(`${origin}/admin`);
+  const viewSite = page.getByRole('link', { name: 'View site', exact: true });
+  await expect(viewSite).toBeInViewport();
+  await viewSite.click();
+  await expect(page).toHaveURL(`${origin}/`);
+  const account = page.locator('.public-bottom-nav a[href="/admin"]');
+  await expect(account).toBeInViewport();
+  await account.click();
+  await expect(page).toHaveURL(`${origin}/admin`);
+  await expect(viewSite).toBeInViewport();
+});
+
 test('a prévia e o botão padrão da campanha acompanham o idioma da interface', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
   await stubApi(page, {
