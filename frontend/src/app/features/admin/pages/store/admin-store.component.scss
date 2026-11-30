@@ -21,7 +21,7 @@
 .campaign-range input[type="range"] { min-height: 1.6rem; width: 100%; padding: 0; accent-color: var(--brand-700); }
 .campaign-range output { text-align: right; font-variant-numeric: tabular-nums; }
 .campaign-framing-hint { margin: 0; color: var(--ink-600); font-size: .75rem; }
-.campaign-cutout-button { margin-top: .65rem; }
+.image-cutout-button { margin-top: .65rem; }
 .admin-campaign-preview article { background: var(--preview-bg); }
 .admin-campaign-preview article.preview-home:not(.has-media-background) {
   background: linear-gradient(108deg, var(--preview-bg), color-mix(in srgb, var(--preview-bg) 86%, white));

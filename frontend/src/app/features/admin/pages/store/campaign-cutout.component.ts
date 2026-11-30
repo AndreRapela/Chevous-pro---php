@@ -115,7 +115,7 @@ export class CampaignCutoutComponent {
     result.toBlob((blob) => {
       if (this.destroyRef.destroyed) return;
       this.applying.set(false);
-      if (blob) this.applied.emit(new File([blob], 'campanha-sem-fundo.png', { type: 'image/png' }));
+      if (blob) this.applied.emit(new File([blob], 'image-cutout.png', { type: 'image/png' }));
       else this.failure.set('Não foi possível gerar a imagem transparente.');
     }, 'image/png');
   }

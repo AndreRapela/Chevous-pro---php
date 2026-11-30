@@ -59,6 +59,7 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   productComparePrice: number | null = null;
   protected readonly productImageAccept = 'image/jpeg,image/png,image/webp';
   protected readonly productImageError = signal('');
+  protected readonly productCutoutSource = signal('');
   protected productImageFile: File | null = null;
   private productImageObjectUrl = '';
   promotionUploadFile: File | null = null;
@@ -351,6 +352,10 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     const file = input.files?.[0];
     if (!file) return;
     input.value = '';
+    this.useProductImage(file);
+  }
+
+  protected useProductImage(file: File): void {
     if (!this.productImageAccept.split(',').includes(file.type)) {
       this.productImageError.set('Envie uma imagem JPG, PNG ou WebP.');
       return;
@@ -371,6 +376,7 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   }
 
   protected resetProductImageSelection(): void {
+    this.productCutoutSource.set('');
     if (this.productImageObjectUrl) URL.revokeObjectURL(this.productImageObjectUrl);
     this.productImageObjectUrl = '';
     this.productImageFile = null;
@@ -378,7 +384,7 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   }
 
   saveProduct(valid: boolean): void {
-    if (!valid || this.saving() || this.productPrice == null) return;
+    if (!valid || this.saving() || this.productCutoutSource() || this.productPrice == null) return;
     this.beginSave();
     const payload: Record<string, unknown> = {
       name: this.productDraft.name.trim(), slug: this.productDraft.slug.trim() || undefined,

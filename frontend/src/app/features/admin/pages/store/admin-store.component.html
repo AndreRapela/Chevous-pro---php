@@ -127,7 +127,7 @@
                   @if (promotionDraft.mediaType === 'video') {
                     <cvp-campaign-video-optimizer #promotionOptimizer [source]="promotionUploadFile ?? promotionDraft.imageUrl ?? ''" />
                     <cvp-campaign-poster #promotionPoster [savedUrl]="promotionDraft.mediaFrame?.posterUrl ?? null" />
-                    <label class="toggle-line campaign-cutout-button">
+                    <label class="toggle-line image-cutout-button">
                       <input type="checkbox" name="promotionVideoKey" [ngModel]="!!promotionDraft.mediaFrame?.backgroundKey"
                         (ngModelChange)="setVideoBackground($event)">
                       Remover fundo de cor sólida do vídeo
@@ -147,7 +147,7 @@
                     @if (cutoutSource(); as source) {
                       <cvp-campaign-cutout [src]="source" (applied)="applyPromotionCutout($event)" (cancelled)="cutoutSource.set('')" />
                     } @else {
-                      <button class="btn btn-secondary btn-small campaign-cutout-button" type="button" (click)="cutoutSource.set(promotionPreviewUrl)">Remover fundo da imagem</button>
+                      <button class="btn btn-secondary btn-small image-cutout-button" type="button" (click)="cutoutSource.set(promotionPreviewUrl)">Remover fundo da imagem</button>
                     }
                   }
                 }
@@ -261,13 +261,18 @@
               }
               <label>URL da imagem<input data-cvp-no-localize name="productImage" [(ngModel)]="productDraft.imageUrl" (ngModelChange)="resetProductImageSelection()" maxlength="1024" placeholder="/images/product.webp"></label>
               @if (productImagePreviewUrl; as imageUrl) {
-                <img class="product-image-preview" [src]="imageUrl" alt="Prévia da imagem do produto">
+                @if (productCutoutSource(); as source) {
+                  <cvp-campaign-cutout [src]="source" (applied)="useProductImage($event)" (cancelled)="productCutoutSource.set('')" />
+                } @else {
+                  <img class="product-image-preview" [src]="imageUrl" alt="Prévia da imagem do produto">
+                  <button class="btn btn-secondary btn-small image-cutout-button" type="button" (click)="productCutoutSource.set(imageUrl)">Remover fundo da imagem</button>
+                }
               }
             </fieldset>
             <label>Ordem de exibição<input name="productOrder" [(ngModel)]="productDraft.sortOrder" type="number" min="0" max="999" step="1"></label>
             <div class="admin-checks"><label class="toggle-line"><input name="productFeatured" [(ngModel)]="productDraft.featured" type="checkbox"> Produto em destaque</label><label class="toggle-line"><input name="productActive" [(ngModel)]="productDraft.active" type="checkbox"> Produto publicado</label></div>
           </fieldset>
-          <div class="card-actions"><button class="btn btn-secondary" type="button" (click)="cancelProductEdit()" [disabled]="saving()">Cancelar</button><button class="btn btn-primary" type="submit" [disabled]="saving() || productForm.invalid">{{ saving() ? 'Salvando…' : 'Salvar produto' }}</button></div>
+          <div class="card-actions"><button class="btn btn-secondary" type="button" (click)="cancelProductEdit()" [disabled]="saving()">Cancelar</button><button class="btn btn-primary" type="submit" [disabled]="saving() || productForm.invalid || !!productCutoutSource()">{{ saving() ? 'Salvando…' : 'Salvar produto' }}</button></div>
         </form>
       }
 

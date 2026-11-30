@@ -375,6 +375,80 @@ test('o editor de produtos pré-visualiza uma imagem local e reaproveita o uploa
   expect(saved.map(({ imageUrl }) => imageUrl)).toEqual([uploadedUrl, uploadedUrl]);
 });
 
+test('o editor de produtos publica o recorte como PNG transparente', async ({ page }) => {
+  const product = { id: 'fixture-product', name: 'Fixture cooler', slug: 'fixture-cooler', priceCents: 5000, imageUrl: '/fixtures/product-cutout.png' };
+  const uploadedUrl = `/api/v1/promotion-media/${'a'.repeat(48)}.png`;
+  const uploads = [];
+  const saved = [];
+  const fixture = Buffer.from(await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 60;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, 80, 60);
+    context.fillStyle = '#0646b0';
+    context.fillRect(20, 15, 36, 14);
+    context.fillRect(20, 15, 12, 30);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await page.route('**/fixtures/product-cutout.png', route => route.fulfill({ contentType: 'image/png', body: fixture }));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/promotions': [],
+    'GET /api/v1/admin/products': [product],
+    'GET /api/v1/notifications': [],
+    'POST /api/v1/admin/promotion-media': (request) => {
+      uploads.push(request.postData());
+      return { url: uploadedUrl, mediaType: 'image', videoDurationMs: null };
+    },
+    'PATCH /api/v1/admin/products/fixture-product': (request) => {
+      saved.push(request.postDataJSON());
+      return product;
+    },
+  });
+  await page.goto(`${origin}/admin/conteudo`);
+  await page.locator('.admin-product-list').getByRole('button', { name: 'Edit', exact: true }).click();
+  const form = page.locator('.admin-product-form');
+  const preview = form.getByRole('img', { name: 'Product image preview' });
+  const removeBackground = form.getByRole('button', { name: 'Remove image background', exact: true });
+  const cutout = form.locator('cvp-campaign-cutout');
+  const cleanCorners = cutout.getByRole('button', { name: 'Remove background from corners' });
+  const saveProduct = form.getByRole('button', { name: 'Save product' });
+
+  await removeBackground.click();
+  await expect(cleanCorners).toBeEnabled();
+  await expect(saveProduct).toBeDisabled();
+  await cutout.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(preview).toHaveAttribute('src', product.imageUrl);
+
+  await form.locator('[name=productImageFile]').setInputFiles({ name: 'sample.png', mimeType: 'image/png', buffer: fixture });
+  await removeBackground.click();
+  await cleanCorners.click();
+  await cutout.getByRole('button', { name: 'Use image without background' }).click();
+  await expect(cutout).toHaveCount(0);
+  await expect(preview).toHaveAttribute('src', /^blob:/);
+  expect(await preview.evaluate(async (image) => {
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0);
+    const foregroundAlpha = context.getImageData(0, 0, 1, 1).data[3];
+    const backgroundAlpha = context.getImageData(canvas.width - 1, canvas.height - 1, 1, 1).data[3];
+    return [canvas.width, canvas.height, foregroundAlpha, backgroundAlpha];
+  })).toEqual([36, 30, 255, 0]);
+  expect(uploads).toHaveLength(0);
+  await saveProduct.click();
+  await expect(form).toHaveCount(0);
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0]).toContain('filename="image-cutout.png"');
+  expect(uploads[0]).toContain('Content-Type: image/png');
+  expect(saved).toMatchObject([{ imageUrl: uploadedUrl }]);
+});
+
 test('a reserva usa a duração padrão no preço e na agenda sem mostrar horas', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('cvp_has_session', '1');
