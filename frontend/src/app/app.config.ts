@@ -20,7 +20,7 @@ export const appConfig: ApplicationConfig = {
       const session = inject(SessionStoreService);
       if (environment.useMockApi || !session.hasSessionHint) return;
       return firstValueFrom(inject(SessionRefreshService).refresh().pipe(
-        catchError(() => { session.clear(); return of(null); })
+        catchError(() => of(null))
       ));
     }),
     provideHttpClient(withFetch(), withInterceptors([authTokenInterceptor, apiErrorInterceptor])),

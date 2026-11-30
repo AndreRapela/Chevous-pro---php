@@ -1677,6 +1677,8 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ["Faça login para continuar.", "Sign in to continue."],
   ["Token de autenticação inválido.", "Invalid authentication token."],
   ["Sua sessão não está mais ativa.", "Your session is no longer active."],
+  ['Sua sessão foi encerrada. Entre novamente para continuar.', 'Your session has ended. Sign in again to continue.'],
+  ['Você saiu da sua conta.', 'You have signed out.'],
   ["Você não possui permissão para esta ação.", "You don’t have permission to perform this action."],
   ["Confirme seu e-mail para realizar esta ação.", "Confirm your email address to perform this action."],
   ["Origem não autorizada.", "Request origin is not allowed."],

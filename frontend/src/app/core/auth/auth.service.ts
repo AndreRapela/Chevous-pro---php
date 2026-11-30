@@ -5,7 +5,7 @@ import { LocalizationService } from '../localization/localization.service';
 import { AuthSession, AuthSessionInfo, User, UserRole } from '../models';
 import { SessionStoreService } from './session-store.service';
 
-export interface LoginPayload { email: string; password: string; remember?: boolean; }
+export interface LoginPayload { email: string; password: string; }
 export interface RegisterPayload { name: string; email: string; phone: string; password: string; }
 export interface EmailChangeChallenge { email: string; debugVerificationToken?: string; debugVerificationCode?: string; }
 interface RegisterResponse { user: User; message: string; debugVerificationToken?: string; debugVerificationCode?: string; }
@@ -21,8 +21,7 @@ export class AuthService {
 
   login(payload: LoginPayload): Observable<User> {
     this.busy.set(true);
-    const { remember, ...credentials } = payload;
-    return this.api.post<AuthSession>('auth/login', { ...credentials, remember: !!remember }).pipe(
+    return this.api.post<AuthSession>('auth/login', payload).pipe(
       tap((session) => this.setSession(session)),
       map(() => this.session.user() as User),
       finalize(() => this.busy.set(false))
@@ -40,13 +39,13 @@ export class AuthService {
   logout(): Observable<void> {
     this.busy.set(true);
     return this.api.post<void>('auth/logout', {}).pipe(
-      tap(() => this.session.clear()),
+      tap(() => this.session.end('signedOut')),
       finalize(() => this.busy.set(false))
     );
   }
 
   logoutAll(): Observable<void> {
-    return this.api.post<void>('auth/logout-all', {}).pipe(finalize(() => this.session.clear()));
+    return this.api.post<void>('auth/logout-all', {}).pipe(tap(() => this.session.end('signedOut')));
   }
 
   sessions(): Observable<AuthSessionInfo[]> {
@@ -131,7 +130,7 @@ export class AuthService {
 
   private setSession(session: AuthSession): void {
     const user = this.normalizeUser(session.user);
-    this.session.save(user, session.accessToken);
+    this.session.save(user, session.accessToken, session.sessionExpiresAt);
   }
 
   private normalizeUser(raw: User): User {

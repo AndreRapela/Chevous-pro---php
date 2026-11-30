@@ -19,6 +19,7 @@ export interface AuthSession {
   refreshToken?: string;
   tokenType?: 'Bearer';
   expiresIn?: number;
+  sessionExpiresAt?: string;
 }
 
 export interface AuthSessionInfo {

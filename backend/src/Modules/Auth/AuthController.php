@@ -163,7 +163,7 @@ final class AuthController extends Controller
             ]);
         }
 
-        $tokens = $this->createSession($user, $request, (bool) ($data['remember'] ?? false));
+        $tokens = $this->createSession($user, $request);
         $this->db->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = :id')
             ->execute(['id' => $user['id']]);
         $this->audit->record((int) $user['id'], 'auth.login', 'user', $user['public_id'], $request);
@@ -172,7 +172,8 @@ final class AuthController extends Controller
             'user' => $this->publicUser($user),
             'accessToken' => $tokens['accessToken'],
             'tokenType' => 'Bearer',
-            'expiresIn' => $this->config['jwt']['access_ttl'],
+            'expiresIn' => $tokens['expiresIn'],
+            'sessionExpiresAt' => $tokens['sessionExpiresAt'],
         ]);
     }
 
@@ -187,12 +188,12 @@ final class AuthController extends Controller
         $claims = $this->jwt->decode($refreshToken, 'refresh');
         $sessionId = (string) ($claims['sid'] ?? '');
         $subject = (string) ($claims['sub'] ?? '');
-        $remember = (bool) ($claims['rem'] ?? false);
 
         $this->db->beginTransaction();
         try {
             $statement = $this->db->prepare(
                 'SELECT s.id AS auth_session_id, s.refresh_token_hash, s.previous_refresh_token_hash, s.previous_refresh_expires_at,
+                        UNIX_TIMESTAMP(s.expires_at) AS session_expires_at,
                         u.id, u.public_id, u.role, u.name, u.email, u.phone, u.avatar_path, u.avatar_updated_at, u.status, u.email_verified_at
                  FROM auth_sessions s
                  INNER JOIN users u ON u.id = s.user_id
@@ -219,19 +220,23 @@ final class AuthController extends Controller
                 throw new ApiException(401, 'INVALID_REFRESH_TOKEN', 'O token de renovação não é válido.');
             }
 
+            $expiresAt = (int) $user['session_expires_at'];
+            $remaining = $expiresAt - time();
+            if ($remaining <= 0) {
+                throw new ApiException(401, 'SESSION_EXPIRED', 'Sua sessão não está mais ativa.');
+            }
             $newRefresh = null;
             if ($currentToken) {
                 $newRefresh = $this->jwt->issue([
-                    'sub' => $user['public_id'], 'sid' => $sessionId, 'role' => $user['role'], 'rem' => $remember,
-                ], $this->config['jwt']['refresh_ttl'], 'refresh');
-                $expires = gmdate('Y-m-d H:i:s', time() + $this->config['jwt']['refresh_ttl']);
+                    'sub' => $user['public_id'], 'sid' => $sessionId, 'role' => $user['role'],
+                ], $remaining, 'refresh');
                 $this->db->prepare(
                     'UPDATE auth_sessions
                      SET previous_refresh_token_hash = refresh_token_hash,
                          previous_refresh_expires_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 SECOND),
-                         refresh_token_hash = :hash, expires_at = :expires, last_used_at = UTC_TIMESTAMP()
+                         refresh_token_hash = :hash, last_used_at = UTC_TIMESTAMP()
                      WHERE id = :id'
-                )->execute(['hash' => hash('sha256', $newRefresh), 'expires' => $expires, 'id' => $user['auth_session_id']]);
+                )->execute(['hash' => hash('sha256', $newRefresh), 'id' => $user['auth_session_id']]);
             } else {
                 // A segunda aba recebeu o cookie recém-rotacionado do navegador.
                 // Só emite access token e nunca sobrescreve esse cookie com o antigo.
@@ -246,18 +251,23 @@ final class AuthController extends Controller
             throw $exception;
         }
 
+        $accessTtl = min($this->config['jwt']['access_ttl'], $expiresAt - time());
+        if ($accessTtl <= 0) {
+            throw new ApiException(401, 'SESSION_EXPIRED', 'Sua sessão não está mais ativa.');
+        }
         $access = $this->jwt->issue([
             'sub' => $user['public_id'], 'sid' => $sessionId, 'role' => $user['role'],
-        ], $this->config['jwt']['access_ttl'], 'access');
+        ], $accessTtl, 'access');
         if ($newRefresh !== null) {
-            $this->setRefreshCookie($newRefresh, $remember);
+            $this->setRefreshCookie($newRefresh, $expiresAt);
         }
 
         return Response::data([
             'user' => $this->publicUser($user),
             'accessToken' => $access,
             'tokenType' => 'Bearer',
-            'expiresIn' => $this->config['jwt']['access_ttl'],
+            'expiresIn' => $accessTtl,
+            'sessionExpiresAt' => gmdate('Y-m-d\TH:i:s\Z', $expiresAt),
         ]);
     }
 
@@ -628,15 +638,18 @@ final class AuthController extends Controller
             ? $token : false;
     }
 
-    private function createSession(array $user, Request $request, bool $remember): array
+    private function createSession(array $user, Request $request): array
     {
         $sessionId = Uuid::v4();
+        $sessionTtl = $this->config['jwt']['session_ttl'];
+        $expiresAt = time() + $sessionTtl;
+        $accessTtl = min($this->config['jwt']['access_ttl'], $sessionTtl);
         $refreshToken = $this->jwt->issue([
-            'sub' => $user['public_id'], 'sid' => $sessionId, 'role' => $user['role'], 'rem' => $remember,
-        ], $this->config['jwt']['refresh_ttl'], 'refresh');
+            'sub' => $user['public_id'], 'sid' => $sessionId, 'role' => $user['role'],
+        ], $sessionTtl, 'refresh');
         $accessToken = $this->jwt->issue([
             'sub' => $user['public_id'], 'sid' => $sessionId, 'role' => $user['role'],
-        ], $this->config['jwt']['access_ttl'], 'access');
+        ], $accessTtl, 'access');
 
         $statement = $this->db->prepare(
             'INSERT INTO auth_sessions
@@ -649,24 +662,21 @@ final class AuthController extends Controller
             'hash' => hash('sha256', $refreshToken),
             'ip' => $request->ip,
             'user_agent' => mb_substr($request->headers['user-agent'] ?? 'unknown', 0, 500),
-            'expires' => gmdate('Y-m-d H:i:s', time() + $this->config['jwt']['refresh_ttl']),
+            'expires' => gmdate('Y-m-d H:i:s', $expiresAt),
         ]);
-        $this->setRefreshCookie($refreshToken, $remember);
-        return ['accessToken' => $accessToken, 'refreshToken' => $refreshToken];
+        $this->setRefreshCookie($refreshToken, $expiresAt);
+        return ['accessToken' => $accessToken, 'expiresIn' => $accessTtl, 'sessionExpiresAt' => gmdate('Y-m-d\TH:i:s\Z', $expiresAt)];
     }
 
-    private function setRefreshCookie(string $token, bool $remember): void
+    private function setRefreshCookie(string $token, int $expiresAt): void
     {
-        $options = [
+        setcookie('cv_refresh', $token, [
+            'expires' => $expiresAt,
             'path' => '/api/v1/auth',
             'secure' => $this->config['jwt']['cookie_secure'],
             'httponly' => true,
             'samesite' => 'Strict',
-        ];
-        if ($remember) {
-            $options['expires'] = time() + $this->config['jwt']['refresh_ttl'];
-        }
-        setcookie('cv_refresh', $token, $options);
+        ]);
     }
 
     private function clearRefreshCookie(): void

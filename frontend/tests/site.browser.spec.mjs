@@ -24,7 +24,7 @@ test.beforeAll(async () => {
   const app = express();
   app.use('/fixtures', express.static(fixtures));
   app.use(express.static(build, { index: false }));
-  app.get(['/', '/entrar', '/cadastro', '/verificar-email', '/conta', '/admin/conteudo', '/servicos/fixture-electrician', '/agendar/electrical'],
+  app.get(['/', '/entrar', '/cadastro', '/verificar-email', '/conta', '/admin', '/admin/conteudo', '/servicos/fixture-electrician', '/agendar/electrical'],
     (_request, response) => response.sendFile(pageShell));
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -332,6 +332,65 @@ test('o login retorna à área de cliente quando ela foi solicitada diretamente'
   await page.locator('cvp-login button[type=submit]').click();
   await expect(page).toHaveURL(`${origin}/conta`);
   await expect(page.locator('cvp-customer-dashboard')).toBeVisible();
+});
+
+test('a sessão sobrevive à recarga e a tela protegida redireciona quando o prazo termina', async ({ page }) => {
+  const start = new Date('2026-11-30T12:00:00Z');
+  const session = { ...adminSession, sessionExpiresAt: new Date(start.getTime() + 7_200_000).toISOString() };
+  let refreshes = 0;
+  await page.clock.install({ time: start });
+  await stubApi(page, {
+    'POST /api/v1/auth/login': session,
+    'POST /api/v1/auth/refresh': () => { refreshes++; return session; },
+    'GET /api/v1/admin/dashboard': {},
+    'GET /api/v1/notifications': [],
+  });
+  await page.goto(`${origin}/entrar`);
+  await page.locator('cvp-login input[type=email]').fill(session.user.email);
+  await page.locator('#login-password').fill('Fixture!8pass');
+  await page.locator('cvp-login button[type=submit]').click();
+  await expect(page).toHaveURL(`${origin}/admin`);
+  await page.reload();
+  await expect(page.locator('cvp-admin-dashboard')).toBeVisible();
+  expect(refreshes).toBe(1);
+
+  await page.clock.fastForward(7_140_000);
+  await expect(page.locator('cvp-admin-dashboard')).toBeVisible();
+  await page.clock.fastForward(60_001);
+  await expect(page).toHaveURL(/\/entrar\?returnUrl=/);
+  await expect(page.locator('.session-notice [role=status]')).toHaveText('Your session has ended. Sign in again to continue.');
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
+});
+
+test('o retorno após a expiração do cookie mostra o aviso', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
+  });
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({
+    status: 401, json: { error: { code: 'REFRESH_TOKEN_REQUIRED', message: 'Session ended.' } },
+  }));
+  await page.goto(origin);
+  await expect(page.locator('cvp-home')).toBeVisible();
+  await expect(page.locator('.session-notice [role=status]')).toHaveText('Your session has ended. Sign in again to continue.');
+  await page.getByRole('button', { name: 'Dismiss warning' }).click();
+  await expect(page.locator('.session-notice')).toHaveCount(0);
+});
+
+test('sair da conta mostra a confirmação e limpa a sessão', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'POST /api/v1/auth/logout': {},
+    'GET /api/v1/admin/dashboard': {},
+    'GET /api/v1/notifications': [],
+    'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
+  });
+  await page.goto(`${origin}/admin`);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(`${origin}/`);
+  await expect(page.locator('.session-notice [role=status]')).toHaveText('You have signed out.');
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
 });
 
 test('erros de login da API são exibidos no idioma do formulário', async ({ page }) => {

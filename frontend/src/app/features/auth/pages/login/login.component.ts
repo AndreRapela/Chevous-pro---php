@@ -44,7 +44,6 @@ import { environment } from '../../../../../environments/environment';
           </div>
           @if (invalid('password')) { <small class="field-error">A senha é obrigatória.</small> }
         </div>
-        <label class="check-row"><input type="checkbox" formControlName="remember"> <span>Manter acesso neste dispositivo</span></label>
         <button class="btn btn-primary btn-block" type="submit" [disabled]="auth.busy()">{{ auth.busy() ? 'Entrando...' : 'Entrar' }}</button>
       </form>
       @if (demoAccounts) {
@@ -83,8 +82,7 @@ export class LoginComponent {
   readonly demoPortalPath = environment.demoPortalPath;
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
-    password: ['', Validators.required],
-    remember: [false]
+    password: ['', Validators.required]
   });
 
   constructor() {
@@ -108,8 +106,8 @@ export class LoginComponent {
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
     this.error.set('');
-    const { email, password, remember } = this.form.getRawValue();
-    this.auth.login({ email: email.trim().toLocaleLowerCase('pt-BR'), password, remember }).subscribe({
+    const { email, password } = this.form.getRawValue();
+    this.auth.login({ email: email.trim().toLocaleLowerCase('pt-BR'), password }).subscribe({
       next: (user) => {
         if (user.emailVerified === false) {
           void this.router.navigateByUrl('/verificar-email');

@@ -122,7 +122,7 @@ return [
         'issuer' => Env::get('JWT_ISSUER', 'chezvoust-pro-api'),
         'audience' => Env::get('JWT_AUDIENCE', 'chezvoust-pro-web'),
         'access_ttl' => Env::int('ACCESS_TOKEN_TTL', 900),
-        'refresh_ttl' => Env::int('REFRESH_TOKEN_TTL', 2592000),
+        'session_ttl' => 7200,
         'cookie_secure' => $cookieSecure,
     ],
     'rate_limit' => [
