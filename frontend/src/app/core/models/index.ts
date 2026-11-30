@@ -123,7 +123,6 @@ export interface Product {
   compareAtPriceCents: number | null;
   currency: CurrencyCode;
   imageUrl: string | null;
-  purchaseUrl: string;
   badgeText: string;
   inventoryCount: number;
   featured: boolean;

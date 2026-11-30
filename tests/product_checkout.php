@@ -5,7 +5,10 @@ declare(strict_types=1);
 use ChezVoust\Core\ApiException;
 use ChezVoust\Core\Database;
 use ChezVoust\Core\RateLimiter;
+use ChezVoust\Core\Request;
 use ChezVoust\Core\Uuid;
+use ChezVoust\Modules\Admin\AdminController;
+use ChezVoust\Modules\Admin\PromotionUploads;
 use ChezVoust\Modules\Store\ProductOrderController;
 use ChezVoust\Modules\Store\ProductOrderLifecycle;
 use ChezVoust\Modules\Store\StripeCheckout;
@@ -39,11 +42,11 @@ function apiError(callable $operation, string $code): void
     throw new RuntimeException('The operation should have failed: ' . $code);
 }
 
-$fixtureId = Uuid::v4();
-$fixtureSlug = 'checkout-test-' . $fixtureId;
-$db->prepare("INSERT INTO products (public_id, name, slug, price_cents, currency, purchase_url, inventory_count, active, created_at, updated_at)
-    VALUES (:id, 'Checkout fixture', :slug, 3000, 'BRL', '/ajuda', 2, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())")
-    ->execute(['id' => $fixtureId, 'slug' => $fixtureSlug]);
+$fixtureSlug = 'checkout-test-' . Uuid::v4();
+$admin = new AdminController($db, $config, $services['audit'], new PromotionUploads($db, $config['database']['name']));
+$_SERVER['HTTP_CONTENT_TYPE'] = 'multipart/form-data';
+$_POST = ['name' => 'Checkout fixture', 'slug' => $fixtureSlug, 'priceCents' => 3000, 'inventoryCount' => 2];
+$created = $admin->createProduct(Request::capture(), [], null);
 $productId = $db->lastInsertId();
 $stock = static function () use ($db, $productId): int {
     $statement = $db->prepare('SELECT inventory_count FROM products WHERE id = :id');
@@ -62,6 +65,7 @@ $markDue = static function (string $id) use ($db): void {
 };
 
 try {
+    check($created->status === 201, 'Products must be created without a checkout link.');
     $sessions = [];
     $providerParameters = [];
     $postCount = $getCount = 0;

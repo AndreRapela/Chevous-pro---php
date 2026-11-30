@@ -470,6 +470,7 @@ final class AdminController extends Controller
         $data = $this->validatedProduct($request->body, false);
         $publicId = Uuid::v4();
         $slug = !empty($data['slug']) ? $this->slug((string) $data['slug']) : $this->slug((string) $data['name']);
+        $data['purchaseUrl'] ??= '/pagamento/' . $slug;
         $write = function () use ($data, $publicId, $slug): void {
             $this->db->prepare(
                 'INSERT INTO products
@@ -628,7 +629,7 @@ final class AdminController extends Controller
             'priceCents' => [$presence, 'integer', 'min:1', 'max:100000000'],
             'compareAtPriceCents' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000000'],
             'currency' => ['sometimes', 'string', 'in:BRL,EUR,USD'], 'imageUrl' => ['sometimes', 'nullable', 'string', 'max:1024'],
-            'purchaseUrl' => [$presence, 'string', 'min:1', 'max:1024'], 'badgeText' => ['sometimes', 'nullable', 'string', 'max:80'],
+            'purchaseUrl' => ['sometimes', 'string', 'min:1', 'max:1024'], 'badgeText' => ['sometimes', 'nullable', 'string', 'max:80'],
             'inventoryCount' => ['sometimes', 'integer', 'min:0', 'max:1000000'], 'featured' => ['sometimes', 'boolean'],
             'active' => ['sometimes', 'boolean'], 'sortOrder' => ['sometimes', 'integer', 'min:0', 'max:999'],
         ]);

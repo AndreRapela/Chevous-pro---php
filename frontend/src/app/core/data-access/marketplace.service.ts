@@ -303,7 +303,7 @@ export class MarketplaceService {
       shortDescription: this.string(item['shortDescription']), priceCents: this.number(item['priceCents']),
       compareAtPriceCents: item['compareAtPriceCents'] == null ? null : this.number(item['compareAtPriceCents']),
       currency: this.currency(item['currency']), imageUrl: this.string(item['imageUrl']) || null,
-      purchaseUrl: this.string(item['purchaseUrl'], '/ajuda'), badgeText: this.string(item['badgeText']),
+      badgeText: this.string(item['badgeText']),
       inventoryCount: this.number(item['inventoryCount']), featured: Boolean(Number(item['featured'])),
       active: item['active'] === undefined ? true : Boolean(Number(item['active'])), sortOrder: this.number(item['sortOrder'])
     };

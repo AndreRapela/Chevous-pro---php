@@ -1455,7 +1455,6 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ['Estoque', 'Inventory'],
   ['Ex.: Mais vendido', 'e.g. Best seller'],
   ['URL da imagem', 'Image URL'],
-  ['Link para concluir a compra', 'Checkout link'],
   ['Ordem de exibição', 'Display order'],
   ['Produto em destaque', 'Featured product'],
   ['Produto publicado', 'Published product'],

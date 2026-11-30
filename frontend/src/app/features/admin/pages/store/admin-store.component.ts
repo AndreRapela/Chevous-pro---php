@@ -322,7 +322,7 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
       shortDescription: this.productDraft.shortDescription.trim() || null, priceCents: Math.round(this.productPrice * 100),
       compareAtPriceCents: this.productComparePrice == null ? null : Math.round(this.productComparePrice * 100),
       currency: this.productDraft.currency, imageUrl: this.productDraft.imageUrl?.trim() || null,
-      purchaseUrl: this.productDraft.purchaseUrl.trim(), badgeText: this.productDraft.badgeText.trim() || null,
+      badgeText: this.productDraft.badgeText.trim() || null,
       inventoryCount: Number(this.productDraft.inventoryCount) || 0, featured: this.productDraft.featured,
       active: this.productDraft.active, sortOrder: Number(this.productDraft.sortOrder) || 0
     };
@@ -341,5 +341,5 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   private releasePromotionPreview(): void { if (this.promotionLocalPreviewUrl) URL.revokeObjectURL(this.promotionLocalPreviewUrl); this.promotionLocalPreviewUrl = ''; }
   private clearSelectedPromotionMedia(): void { this.releasePromotionPreview(); this.promotionUploadFile = null; this.promotionUploadFileName = ''; }
   private emptyPromotion(): PromotionDraft { return { placement: 'home', serviceId: null, title: '', subtitle: '', ctaLabel: '', ctaUrl: '/produtos', imageUrl: null, mediaType: 'image', rotationWeight: NORMAL_ROTATION_WEIGHT, buttonPlacement: 'banner', secondaryLinks: [], badgeText: '', termsText: '', backgroundColor: '#096653', textColor: '#FFFFFF', active: true, sortOrder: 10 }; }
-  private emptyProduct(): ProductDraft { return { name: '', slug: '', shortDescription: '', priceCents: 0, compareAtPriceCents: null, currency: 'BRL', imageUrl: null, purchaseUrl: '/ajuda?produto=', badgeText: '', inventoryCount: 0, featured: false, active: true, sortOrder: 0 }; }
+  private emptyProduct(): ProductDraft { return { name: '', slug: '', shortDescription: '', priceCents: 0, compareAtPriceCents: null, currency: 'BRL', imageUrl: null, badgeText: '', inventoryCount: 0, featured: false, active: true, sortOrder: 0 }; }
 }

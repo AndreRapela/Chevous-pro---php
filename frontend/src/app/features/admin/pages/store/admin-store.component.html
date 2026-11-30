@@ -241,7 +241,6 @@
             <label>Estoque<input name="productStock" [(ngModel)]="productDraft.inventoryCount" type="number" min="0" max="1000000" step="1" required></label>
             <label>Selo<input name="productBadge" [(ngModel)]="productDraft.badgeText" maxlength="80" placeholder="Ex.: Mais vendido"></label>
             <label class="span-two">URL da imagem<input data-cvp-no-localize name="productImage" [(ngModel)]="productDraft.imageUrl" maxlength="1024" placeholder="/images/product.webp"></label>
-            <label class="span-two">Link para concluir a compra<input data-cvp-no-localize name="productPurchase" [(ngModel)]="productDraft.purchaseUrl" required maxlength="1024" placeholder="https://..."></label>
             <label>Ordem de exibição<input name="productOrder" [(ngModel)]="productDraft.sortOrder" type="number" min="0" max="999" step="1"></label>
             <div class="admin-checks"><label class="toggle-line"><input name="productFeatured" [(ngModel)]="productDraft.featured" type="checkbox"> Produto em destaque</label><label class="toggle-line"><input name="productActive" [(ngModel)]="productDraft.active" type="checkbox"> Produto publicado</label></div>
           </div>
