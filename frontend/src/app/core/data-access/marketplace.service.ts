@@ -50,7 +50,6 @@ export class MarketplaceService {
     }));
   }
   productsPage(query: ApiQuery = {}) { return this.api.getEnvelope<unknown[]>('products', query).pipe(map((response) => ({ ...response, data: (response.data ?? []).map((item) => this.productModel(item)) }))); }
-  products(query: ApiQuery = {}) { return this.allPages<unknown>('products', query).pipe(map((items) => items.map((item) => this.productModel(item)))); }
   services(query: ApiQuery = {}) { return this.allPages<unknown>('services', query).pipe(map((items) => items.map((item) => this.serviceModel(item)))); }
   servicesPage(query: ApiQuery = {}) { return this.api.getEnvelope<unknown[]>('services', query).pipe(map((response) => ({ ...response, data: (response.data ?? []).map((item) => this.serviceModel(item)) }))); }
   service(idOrSlug: string): Observable<Service> {
