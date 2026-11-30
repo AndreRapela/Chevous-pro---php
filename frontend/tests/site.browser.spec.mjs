@@ -449,6 +449,52 @@ test('o editor de produtos publica o recorte como PNG transparente', async ({ pa
   expect(saved).toMatchObject([{ imageUrl: uploadedUrl }]);
 });
 
+test('a limpeza pelos cantos remove o quadriculado original e o que já foi recortado em parte', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/promotions': [],
+    'GET /api/v1/admin/products': [],
+    'GET /api/v1/notifications': [],
+  });
+  await page.goto(`${origin}/admin/conteudo`);
+  await page.getByRole('button', { name: 'Add product' }).click();
+  const form = page.locator('.admin-product-form');
+  const preview = form.getByRole('img', { name: 'Product image preview' });
+
+  for (const partlyTransparent of [false, true]) {
+    const fixture = Buffer.from(await page.evaluate((partial) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 96;
+      const context = canvas.getContext('2d');
+      for (let y = 0; y < 12; y++) {
+        for (let x = 0; x < 12; x++) {
+          const grey = (x + y) % 2 === 0;
+          if (partial && !grey) continue;
+          context.fillStyle = grey ? '#e6e6e6' : '#fff';
+          context.fillRect(x * 8, y * 8, 8, 8);
+        }
+      }
+      context.fillStyle = '#536373';
+      context.fillRect(29, 31, 38, 40);
+      context.fillStyle = '#e6e6e6';
+      context.fillRect(35, 38, 14, 24);
+      return canvas.toDataURL('image/png').split(',')[1];
+    }, partlyTransparent), 'base64');
+    await form.locator('[name=productImageFile]').setInputFiles({ name: 'checkerboard.png', mimeType: 'image/png', buffer: fixture });
+    await form.getByRole('button', { name: 'Remove image background', exact: true }).click();
+    await form.getByRole('button', { name: 'Remove background from corners' }).click();
+    const canvas = form.locator('cvp-campaign-cutout canvas');
+    expect(await canvas.evaluate((element) => {
+      const context = element.getContext('2d');
+      return [[1, 1], [9, 1], [90, 88], [40, 47]].map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+    })).toEqual([0, 0, 0, 255]);
+    await form.getByRole('button', { name: 'Use image without background' }).click();
+    await expect(preview).toHaveJSProperty('naturalWidth', 38);
+    await expect(preview).toHaveJSProperty('naturalHeight', 40);
+  }
+});
+
 test('a reserva usa a duração padrão no preço e na agenda sem mostrar horas', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('cvp_has_session', '1');

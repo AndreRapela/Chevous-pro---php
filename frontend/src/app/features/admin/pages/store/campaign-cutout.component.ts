@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
+import { Checkerboard, detectCheckerboard, eraseCheckerboard } from './checkerboard-background';
 
 interface BackgroundSample {
   pixel: number;
@@ -46,7 +47,8 @@ export class CampaignCutoutComponent {
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly destroyRef = inject(DestroyRef);
   private original?: ImageData;
-  private readonly steps: BackgroundSample[][] = [];
+  private readonly steps: (BackgroundSample[] | Checkerboard)[] = [];
+  private checkerboard?: Checkerboard | null;
   readonly tolerance = signal(35);
   readonly ready = signal(false);
   readonly changed = signal(false);
@@ -71,7 +73,12 @@ export class CampaignCutoutComponent {
   }
 
   sampleCorners(): void {
-    if (!this.original) return;
+    if (!this.original || this.applying()) return;
+    if (this.checkerboard === undefined) this.checkerboard = detectCheckerboard(this.original);
+    if (this.checkerboard) {
+      this.addStep(this.checkerboard);
+      return;
+    }
     const { width, height, data } = this.original;
     const corners = [0, width - 1, (height - 1) * width, width * height - 1];
     const visible = corners.filter((pixel) => data[pixel * 4 + 3] !== 0);
@@ -146,7 +153,11 @@ export class CampaignCutoutComponent {
   }
 
   private addSamples(pixels: number[]): void {
-    this.steps.push(pixels.map((pixel) => ({ pixel, tolerance: this.tolerance() })));
+    this.addStep(pixels.map((pixel) => ({ pixel, tolerance: this.tolerance() })));
+  }
+
+  private addStep(step: BackgroundSample[] | Checkerboard): void {
+    this.steps.push(step);
     if (!this.render()) this.steps.pop();
   }
 
@@ -160,6 +171,10 @@ export class CampaignCutoutComponent {
     const queue = new Int32Array(width * height);
     let changedInLastStep = false;
     for (const step of this.steps) {
+      if (!Array.isArray(step)) {
+        changedInLastStep = eraseCheckerboard(result, step, queue);
+        continue;
+      }
       changedInLastStep = false;
       for (const sample of step) {
         changedInLastStep = eraseRegion(result, sample, queue) || changedInLastStep;
