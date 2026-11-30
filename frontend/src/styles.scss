@@ -3553,149 +3553,11 @@ body .home-categories .category-card strong {
   line-height: 1.2;
   text-transform: uppercase;
 }
-.home-discount-banner {
-  position: relative;
-  isolation: isolate;
-  min-height: 12rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(12rem, .7fr);
-  overflow: hidden;
-  border: 1px solid rgba(5, 87, 68, .2);
-  border-radius: 1.25rem;
-  background: linear-gradient(112deg, var(--promo-bg, #096653) 0%, color-mix(in srgb, var(--promo-bg, #096653) 86%, white) 60%, #dff4ec 60%, #f6fbf9 100%);
-  box-shadow: 0 14px 32px rgba(22, 73, 61, .14);
-  margin: 0;
-}
-.home-discount-banner::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: -4.5rem;
-  left: 42%;
-  width: 11rem;
-  height: 11rem;
-  border-radius: 50%;
-  background: #f5c84c;
-  opacity: .96;
-}
-.home-discount-copy {
-  position: relative;
-  z-index: 2;
-  align-self: center;
-  max-width: 42rem;
-  display: grid;
-  justify-items: start;
-  gap: .3rem;
-  padding: .95rem clamp(1rem, 2.2vw, 1.75rem);
-  color: var(--promo-text, #fff);
-}
-.home-discount-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.65rem;
-  padding: .28rem .65rem;
-  border: 1px solid rgba(255, 255, 255, .45);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .17);
-  backdrop-filter: blur(5px);
-  font-size: .72rem;
-  font-weight: 850;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-}
-.home-discount-copy h3 {
-  max-width: 24ch;
-  margin: 0;
-  color: var(--promo-text, #fff);
-  font-size: clamp(1.35rem, 2.4vw, 2.1rem);
-  line-height: 1.05;
-  letter-spacing: -.035em;
-}
-body .home-discount-copy p {
-  max-width: 32rem;
-  margin: 0;
-  color: var(--promo-text, #fff);
-  font-size: .76rem !important;
-  line-height: 1.3;
-}
-.home-discount-cta {
-  min-height: 2.1rem;
-  margin-top: .1rem;
-  padding: .38rem .72rem;
-  border: 1px solid rgba(255, 255, 255, .55);
-  color: var(--brand-900);
-  background: #fff;
-  box-shadow: 0 8px 18px rgba(3, 61, 47, .18);
-  font-size: .74rem;
-}
-.home-discount-banner .home-discount-cta:hover,
-.home-discount-banner .home-discount-cta:focus-visible { color: #fff; background: var(--brand-800); }
-.home-promotion-actions { display: flex; justify-content: center; margin-top: .75rem; }
-.home-promotion-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .45rem 1rem; margin-top: .65rem; }
-.home-promotion-links a { color: var(--brand-800); font-size: .82rem; font-weight: 750; text-decoration: underline; text-underline-offset: .18em; }
-.home-promotion-links a:hover { color: var(--brand-950); }
-.home-discount-art {
-  position: relative;
-  min-width: 0;
-  min-height: 12rem;
-}
-.home-discount-art img,
-.home-discount-art video {
-  position: absolute;
-  z-index: 2;
-  right: .45rem;
-  bottom: -.35rem;
-  width: min(22.5rem, 112%);
-  height: auto;
-  filter: drop-shadow(0 14px 16px rgba(26, 60, 51, .2));
-}
-.home-discount-art video { width: min(22.5rem, 100%); max-height: 11rem; height: 100%; bottom: 0; object-fit: contain; filter: none; }
-.home-discount-bubble {
-  position: absolute;
-  z-index: 3;
-  top: 1.05rem;
-  left: -.9rem;
-  width: 4.7rem;
-  height: 4.7rem;
-  display: grid;
-  place-content: center;
-  border: .3rem solid rgba(255, 255, 255, .9);
-  border-radius: 50%;
-  color: #fff;
-  background: var(--brand-700);
-  box-shadow: 0 10px 22px rgba(70, 27, 23, .24);
-  text-align: center;
-  transform: rotate(5deg);
-}
-.home-discount-bubble strong { font-size: 1.25rem; line-height: 1; }
-.home-discount-bubble small { font-size: .6rem; font-weight: 900; letter-spacing: .12em; }
-.home-discount-terms {
-  margin: .3rem .2rem 0;
-  color: var(--ink-500);
-  font-size: .68rem !important;
-}
 @media (max-width: 47.99rem) {
   .home-deals { padding-block: .9rem 1.25rem; }
   .home-deals-heading { margin-bottom: .65rem; }
-  .home-discount-banner {
-    min-height: 11.75rem;
-    grid-template-columns: minmax(0, 1.25fr) minmax(7.5rem, .75fr);
-    border-radius: 1rem;
-    background: linear-gradient(112deg, var(--promo-bg, #096653) 0%, color-mix(in srgb, var(--promo-bg, #096653) 86%, white) 68%, #e8f6f1 68%, #f7fcfa 100%);
-  }
-  .home-discount-banner::before { top: -5rem; left: 50%; width: 9rem; height: 9rem; }
-  .home-discount-copy { gap: .3rem; padding: .9rem .25rem .9rem 1rem; }
-  .home-discount-pill { min-height: 1.45rem; padding: .2rem .48rem; font-size: .58rem; }
-  .home-discount-copy h3 { max-width: 10ch; font-size: clamp(1.45rem, 7.2vw, 2rem); }
-  body .home-discount-copy p { max-width: 15rem; font-size: .78rem !important; line-height: 1.35; }
-  .home-discount-cta { min-height: 2.2rem; padding: .4rem .68rem; font-size: .74rem; }
-  .home-discount-art { min-height: 11.75rem; }
-  .home-discount-art img { right: -3.8rem; bottom: .15rem; width: 14.5rem; max-width: none; }
-  .home-discount-art video { right: .25rem; bottom: .35rem; width: 100%; max-height: 8rem; }
-  .home-discount-bubble { top: .75rem; left: -.55rem; width: 3.5rem; height: 3.5rem; border-width: .22rem; }
-  .home-discount-bubble strong { font-size: .95rem; }
-  .home-discount-bubble small { font-size: .48rem; }
 }
+
 
 /* A featured link should remain distinct against the white hero strip. */
 @media (min-width: 64rem) {
@@ -3844,49 +3706,6 @@ body .home-discount-copy p {
     line-height: 1.2;
     text-transform: uppercase;
   }
-  cvp-home .home-discount-banner {
-    min-height: 8.4rem;
-    grid-template-columns: minmax(0, 1.35fr) minmax(7.6rem, .65fr);
-    border-radius: .9rem;
-    background: linear-gradient(108deg, var(--promo-bg, #087259) 0%, color-mix(in srgb, var(--promo-bg, #087259) 86%, white) 68%, #e8f6f1 68%, #f7fcfa 100%);
-    box-shadow: 0 8px 18px rgba(15, 84, 61, .14);
-  }
-  cvp-home .home-discount-banner::before {
-    top: -4.75rem;
-    left: 52%;
-    width: 7.5rem;
-    height: 7.5rem;
-  }
-  cvp-home .home-discount-copy {
-    gap: .2rem;
-    padding: .65rem .15rem .65rem .85rem;
-  }
-  cvp-home .home-discount-pill {
-    min-height: 1.2rem;
-    padding: .15rem .4rem;
-    font-size: .5rem;
-  }
-  cvp-home .home-discount-copy h3 {
-    max-width: 18ch;
-    font-size: clamp(1.05rem, 4vw, 1.4rem);
-    line-height: 1.05;
-  }
-  body cvp-home .home-discount-copy p {
-    max-width: 12.5rem;
-    font-size: .68rem !important;
-    line-height: 1.25;
-  }
-  cvp-home .home-discount-cta,
-  cvp-home .home-discount-bubble,
-  cvp-home .home-discount-terms { display: none; }
-  cvp-home .home-discount-art { min-height: 8.4rem; }
-  cvp-home .home-discount-art img {
-    right: -1.9rem;
-    bottom: -.15rem;
-    width: 12.6rem;
-    max-width: none;
-  }
-
   cvp-home .home-categories {
     padding: .5rem 0 1.1rem;
     background: #fff;
@@ -4219,20 +4038,16 @@ body .home-discount-copy p {
 .campaign-add-link { margin-top: .7rem; }
 .admin-editor-form .toggle-line, .admin-product-form .toggle-line { display: flex; flex-direction: row; align-items: center; gap: .45rem; min-height: 2.4rem; }
 .admin-editor-form .toggle-line input, .admin-product-form .toggle-line input { width: 1rem; min-height: 1rem; }
-.admin-campaign-preview { display: grid; gap: .45rem; }
+.admin-campaign-preview { display: grid; gap: .45rem; min-width: 0; }
 .admin-campaign-preview > span { color: var(--ink-500); font-size: .72rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
-.admin-campaign-preview article { min-height: 17rem; position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; padding: 1.25rem; border-radius: 1rem; box-shadow: var(--shadow-sm); }
-.admin-campaign-preview article > div { position: relative; z-index: 2; width: 62%; display: grid; justify-items: start; gap: .4rem; }
-.admin-campaign-preview article small { padding: .22rem .45rem; border: 1px solid currentColor; border-radius: 999px; font-size: .6rem; font-weight: 850; }
-.admin-campaign-preview article h3 { margin: 0; color: inherit; font-size: 1.55rem; line-height: 1; }
-.admin-campaign-preview article p { margin: 0; color: inherit; font-size: .76rem; line-height: 1.4; }
-.admin-campaign-preview article b { margin-top: .25rem; padding: .38rem .55rem; border-radius: .45rem; color: var(--brand-900); background: #fff; font-size: .72rem; }
-.admin-campaign-preview article img, .admin-campaign-preview article video { position: absolute; z-index: 1; right: -2.5rem; bottom: -.5rem; width: 60%; height: 75%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(0,0,0,.16)); }
-.admin-campaign-preview article video { right: .5rem; filter: none; }
-.campaign-preview-below { display: flex; justify-content: center; margin-top: .55rem; }
-.campaign-preview-below b { padding: .42rem .65rem; border-radius: .45rem; color: var(--brand-900); background: var(--brand-100); font-size: .75rem; }
-.campaign-preview-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem .9rem; margin-top: .55rem; }
-.campaign-preview-links span { color: var(--brand-800); font-size: .72rem; font-weight: 750; text-decoration: underline; }
+.admin-campaign-preview > article { min-height: 17rem; position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; padding: 1.25rem; border-radius: 1rem; box-shadow: var(--shadow-sm); }
+.admin-campaign-preview > article > div { position: relative; z-index: 2; width: 62%; display: grid; justify-items: start; gap: .4rem; }
+.admin-campaign-preview > article small { padding: .22rem .45rem; border: 1px solid currentColor; border-radius: 999px; font-size: .6rem; font-weight: 850; }
+.admin-campaign-preview > article h3 { margin: 0; color: inherit; font-size: 1.55rem; line-height: 1; }
+.admin-campaign-preview > article p { margin: 0; color: inherit; font-size: .76rem; line-height: 1.4; }
+.admin-campaign-preview > article b { margin-top: .25rem; padding: .38rem .55rem; border-radius: .45rem; color: var(--brand-900); background: #fff; font-size: .72rem; }
+.admin-campaign-preview > article img, .admin-campaign-preview > article video { position: absolute; z-index: 1; right: -2.5rem; bottom: -.5rem; width: 60%; height: 75%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(0,0,0,.16)); }
+.admin-campaign-preview > article video { right: .5rem; filter: none; }
 .admin-product-form { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--brand-200); border-radius: .9rem; background: var(--brand-50); }
 .admin-checks { display: grid; align-content: end; gap: .25rem; }
 .admin-product-list { display: grid; gap: .65rem; }

@@ -1,21 +1,18 @@
 import { ChangeDetectionStrategy, Component, NgZone, OnInit, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MarketplaceService } from '../../../../core/data-access/marketplace.service';
-import { Promotion, ProviderProfile, Service, ServiceCategory } from '../../../../core/models';
+import { DEFAULT_HOME_PROMOTION_BADGE, Promotion, ProviderProfile, Service, ServiceCategory } from '../../../../core/models';
 import { ProviderCardComponent, ServiceCardComponent, ServiceIconComponent, StatePanelComponent } from '../../../../shared/components';
-import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
-import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
+import { HomePromotionBannerComponent } from '../../../../shared/components/home-promotion-banner/home-promotion-banner.component';
 import { HorizontalScrollDirective } from '../../../../shared/directives/horizontal-scroll.directive';
 import { categoryPublicPath } from '../../../../shared/utils/public-url.util';
-import { DEFAULT_MEDIA_FRAME, promotionLinksAt } from '../../../../shared/utils/promotion-media.util';
 import { nextPromotionIndex, PROMOTION_SLOT_MS } from '../../../../shared/utils/promotion-rotation.util';
 import { SeoService } from '../../../../core/seo/seo.service';
 import { HomeHeroComponent } from '../../components/home-hero/home-hero.component';
-import { LocalizedCatalogTextPipe } from '../../../../shared/localization/localized-format.pipe';
 
 const DEFAULT_PROMOTION: Promotion = {
   id: 'default', title: 'Produtos para cuidar melhor da sua casa', subtitle: 'Seleção de utilidades e equipamentos para facilitar sua rotina.',
-  ctaLabel: 'Conhecer a loja', ctaUrl: '/produtos', imageUrl: '/images/promo-laundry-discount-v1.webp', badgeText: 'Novidades na loja',
+  ctaLabel: 'Conhecer a loja', ctaUrl: '/produtos', imageUrl: '/images/promo-laundry-discount-v1.webp', badgeText: DEFAULT_HOME_PROMOTION_BADGE,
   mediaType: 'image', buttonPlacement: 'banner', secondaryLinks: [],
   termsText: 'Preços e disponibilidade podem mudar sem aviso prévio.', backgroundColor: '#096653', textColor: '#FFFFFF'
 };
@@ -23,7 +20,7 @@ const DEFAULT_PROMOTION: Promotion = {
 @Component({
   selector: 'cvp-home',
   standalone: true,
-  imports: [HomeHeroComponent, HorizontalScrollDirective, LocalizedCatalogTextPipe, PromotionEffectsComponent, PromotionMediaComponent, ProviderCardComponent, RouterLink, ServiceCardComponent, ServiceIconComponent, StatePanelComponent],
+  imports: [HomeHeroComponent, HomePromotionBannerComponent, HorizontalScrollDirective, ProviderCardComponent, RouterLink, ServiceCardComponent, ServiceIconComponent, StatePanelComponent],
   template: `
     <cvp-home-hero [(query)]="heroQuery" (searchRequested)="searchServices()" />
     @if (promotion(); as campaign) {
@@ -33,32 +30,7 @@ const DEFAULT_PROMOTION: Promotion = {
             <span class="eyebrow">Loja ChezVoust</span>
             <h2 id="discounts-title">Produtos e ofertas especiais</h2>
           </div>
-          <article class="home-discount-banner" [class.has-custom-effects]="!!campaign.effects" [class.has-media-background]="!!campaign.imageUrl && campaign.mediaFrame?.layout === 'background'" [style.--promo-bg]="campaign.backgroundColor" [style.--promo-text]="campaign.textColor">
-            @if (campaign.effects; as effects) { <cvp-promotion-effects [effects]="effects" /> }
-            <div class="home-discount-copy">
-              @if (campaign.badgeText) { <span class="home-discount-pill" data-cvp-no-localize>{{ campaign.badgeText | appCatalogText }}</span> }
-              <h3 data-cvp-no-localize>{{ campaign.title | appCatalogText }}</h3>
-              @if (campaign.subtitle) { <p data-cvp-no-localize>{{ campaign.subtitle | appCatalogText }}</p> }
-              @if (campaign.buttonPlacement !== 'below') { <a class="btn home-discount-cta" [href]="campaign.ctaUrl" data-cvp-no-localize>{{ campaign.ctaLabel | appCatalogText }} <span aria-hidden="true">→</span></a> }
-              @if (insideLinks().length) {
-                <nav class="campaign-links-inside" aria-label="Mais links da campanha">
-                  @for (link of insideLinks(); track $index) { <a [href]="link.url" data-cvp-no-localize>{{ link.label | appCatalogText }}</a> }
-                </nav>
-              }
-            </div>
-            <div class="home-discount-art" [class.home-discount-art-framed]="!!campaign.mediaFrame || campaign.mediaType === 'video'">
-              @if (campaign.imageUrl) {
-                @if (campaign.mediaFrame || (campaign.mediaType === 'video' ? defaultMediaFrame : null); as frame) {
-                  <cvp-promotion-media [src]="campaign.imageUrl" [frame]="frame" [mediaType]="campaign.mediaType ?? 'image'"
-                    [label]="campaign.mediaType === 'video' ? 'Vídeo da campanha' : ''" />
-                }
-                @else { <img [src]="campaign.imageUrl" alt="" width="720" height="377" loading="lazy" decoding="async"> }
-              }
-            </div>
-          </article>
-          @if (campaign.buttonPlacement === 'below' || campaign.buttonPlacement === 'both') { <div class="home-promotion-actions"><a class="btn btn-primary" [href]="campaign.ctaUrl" data-cvp-no-localize>{{ campaign.ctaLabel | appCatalogText }} <span aria-hidden="true">→</span></a></div> }
-          @if (outsideLinks().length) { <nav class="home-promotion-links" aria-label="Links abaixo da campanha">@for (link of outsideLinks(); track $index) { <a [href]="link.url" data-cvp-no-localize>{{ link.label | appCatalogText }}</a> }</nav> }
-          @if (campaign.termsText) { <p class="home-discount-terms" data-cvp-no-localize>{{ campaign.termsText | appCatalogText }}</p> }
+          <cvp-home-promotion-banner [campaign]="campaign" />
         </div>
       </section>
     }
@@ -122,9 +94,6 @@ export class HomeComponent implements OnInit {
   readonly promotions = signal<Promotion[]>([DEFAULT_PROMOTION]);
   readonly promotionIndex = signal(0);
   readonly promotion = computed(() => this.promotions()[this.promotionIndex()]);
-  readonly defaultMediaFrame = DEFAULT_MEDIA_FRAME;
-  readonly insideLinks = computed(() => promotionLinksAt(this.promotion()?.secondaryLinks, 'banner'));
-  readonly outsideLinks = computed(() => promotionLinksAt(this.promotion()?.secondaryLinks, 'below'));
   readonly loading = signal(true);
   readonly error = signal('');
   readonly categoryPath = categoryPublicPath;

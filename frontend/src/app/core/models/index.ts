@@ -72,6 +72,7 @@ export interface ServiceAddon {
 }
 
 export type PromotionPlacement = 'home' | 'services';
+export const DEFAULT_HOME_PROMOTION_BADGE = 'Novidades na loja';
 
 export interface Promotion {
   id: string;

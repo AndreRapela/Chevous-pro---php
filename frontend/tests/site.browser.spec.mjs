@@ -235,30 +235,39 @@ test('a prévia e o botão padrão da campanha acompanham o idioma da interface'
   const buttonLabel = editor.locator('[name=promotionCta]');
 
   await expect(preview.getByRole('heading')).toHaveText('Campaign title');
+  await expect(preview.locator('.home-discount-pill')).toHaveText('Campaign badge');
+  await expect(preview.locator('.home-discount-copy p')).toHaveText('Campaign description.');
   await editor.locator('[name=promotionTitle]').fill('Black friday offer');
   await expect(preview.getByRole('heading')).toHaveText('Black Friday offer');
-  await expect(preview.locator('small')).toHaveText('Campaign badge');
-  await expect(preview.locator('p')).toHaveText('Campaign description.');
-  await expect(preview.locator('article b')).toHaveText('View products →');
+  await expect(preview.locator('.home-discount-pill')).toHaveText('New in store');
+  await expect(preview.locator('.home-discount-copy p')).toHaveCount(0);
+  await expect(preview.locator('.home-discount-cta')).toHaveText('View products →');
+  expect(await preview.locator('.home-discount-cta').getAttribute('href')).toBeNull();
   await expect(buttonLabel).toHaveValue('');
   await expect(buttonLabel).toHaveAttribute('placeholder', 'View products');
   await expect(editor.locator('[name=promotionImage]')).toHaveAttribute('placeholder', 'https://...');
   await editor.locator('[name=promotionButtonPlacement]').selectOption('both');
-  await expect(preview.locator('.campaign-preview-below b')).toHaveText('View products →');
+  await expect(preview.locator('.home-promotion-actions a')).toHaveText('View products →');
 
   await page.locator('cvp-locale-controls .locale-trigger:visible').first().click();
   await page.getByRole('button', { name: 'FR French' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr-FR');
   await expect(preview.getByRole('heading')).toHaveText('Offre Black Friday');
-  await expect(preview.locator('small')).toHaveText('Badge de la campagne');
-  await expect(preview.locator('p')).toHaveText('Description de la campagne.');
-  await expect(preview.locator('article b')).toHaveText('Voir les produits →');
-  await expect(preview.locator('.campaign-preview-below b')).toHaveText('Voir les produits →');
+  await editor.locator('[name=promotionTitle]').fill('');
+  await expect(preview.locator('.home-discount-pill')).toHaveText('Badge de la campagne');
+  await expect(preview.locator('.home-discount-copy p')).toHaveText('Description de la campagne.');
+  await expect(preview.locator('.home-discount-cta')).toHaveText('Voir les produits →');
+  await expect(preview.locator('.home-promotion-actions a')).toHaveText('Voir les produits →');
   await expect(buttonLabel).toHaveAttribute('placeholder', 'Voir les produits');
 });
 
 test('o administrador pode publicar efeitos da campanha com as cores e posições da prévia', async ({ page }) => {
   let saved;
+  const portraitUrl = '/fixtures/campaign-portrait.svg';
+  await page.route(`**${portraitUrl}`, route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="540"><rect width="180" height="540" fill="#999"/></svg>',
+  }));
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
   const campaigns = () => saved ? [saved] : [];
   await stubApi(page, {
@@ -274,6 +283,8 @@ test('o administrador pode publicar efeitos da campanha com as cores e posiçõe
   await page.getByRole('button', { name: 'Add campaign' }).click();
   const form = page.locator('.admin-editor-form');
   await form.locator('[name=promotionTitle]').fill('Spring store offers');
+  await form.locator('[name=promotionSubtitle]').fill('Selected home essentials.');
+  await form.locator('[name=promotionImage]').fill(portraitUrl);
   await form.getByText('Banner effects', { exact: true }).click();
   const preview = page.locator('.admin-campaign-preview article');
   const circleToggle = form.getByRole('checkbox', { name: 'Show circle' });
@@ -287,6 +298,27 @@ test('o administrador pode publicar efeitos da campanha com as cores e posiçõe
   await form.getByRole('slider', { name: 'Band opacity' }).fill('65');
   await expect(preview.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
   await expect(preview.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
+  const measure = async (banner) => {
+    const portrait = banner.locator('.home-discount-art img');
+    await expect(portrait).toHaveJSProperty('naturalHeight', 540);
+    await expect(portrait).toHaveCSS('object-fit', 'contain');
+    return banner.evaluate((article) => {
+      article.parentElement.style.width = '340px';
+      const frame = article.getBoundingClientRect();
+      const position = (selector) => {
+        const box = article.querySelector(selector).getBoundingClientRect();
+        return [box.left - frame.left, box.top - frame.top, box.width, box.height];
+      };
+      const artwork = position('.home-discount-art img');
+      return {
+        size: [frame.width, frame.height], artwork, copy: position('.home-discount-copy'),
+        circle: position('.promotion-effect-circle'), button: position('.home-discount-cta'),
+        background: getComputedStyle(article).backgroundImage,
+      };
+    });
+  };
+  const previewLayout = await measure(preview);
+  expect(previewLayout.artwork[1] + previewLayout.artwork[3]).toBeLessThanOrEqual(previewLayout.size[1]);
   await form.getByRole('button', { name: 'Save campaign' }).click();
   await expect(form).toHaveCount(0);
   expect(saved.effects).toMatchObject({
@@ -299,6 +331,7 @@ test('o administrador pode publicar efeitos da campanha com as cores e posiçõe
   await expect(banner.getByRole('heading')).toHaveText('Spring store offers');
   await expect(banner.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
   await expect(banner.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
+  expect(await measure(banner)).toEqual(previewLayout);
   expect(await banner.evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
 });
 

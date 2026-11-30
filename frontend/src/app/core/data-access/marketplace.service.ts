@@ -11,7 +11,7 @@ import { BOOKING_TIMEZONE } from '../../shared/utils/booking-time.util';
 import {
   Address, AppNotification, AvailabilityException, AvailabilityRule, Booking, BookingDraft, BookingOffer, BookingQuote, BookingStatus, ChatMessage,
   BookingConfirmation, Conversation, DashboardMetric, ProviderDashboard, ProviderJob,
-  HomeContent, Product, ProfessionalComment, ProfessionalCourse, ProfessionalExperience, Promotion, PromotionLink, PromotionMediaFrame, ProviderProfile, ProviderRequest, ProviderService, PublicAvailability, Review, Service, ServiceCategory
+  DEFAULT_HOME_PROMOTION_BADGE, HomeContent, Product, ProfessionalComment, ProfessionalCourse, ProfessionalExperience, Promotion, PromotionLink, PromotionMediaFrame, ProviderProfile, ProviderRequest, ProviderService, PublicAvailability, Review, Service, ServiceCategory
 } from '../models';
 
 type UnknownRecord = Record<string, unknown>;
@@ -267,7 +267,7 @@ export class MarketplaceService {
             };
           }).filter((link) => link.label && link.url).slice(0, 3)
         : [],
-      badgeText: this.string(item['badgeText'], home ? 'Novidades na loja' : ''), termsText: this.string(item['termsText']),
+      badgeText: this.string(item['badgeText'], home ? DEFAULT_HOME_PROMOTION_BADGE : ''), termsText: this.string(item['termsText']),
       backgroundColor: this.string(item['backgroundColor'], '#096653'), textColor: this.string(item['textColor'], '#FFFFFF'),
       active: item['active'] === undefined ? true : Boolean(Number(item['active'])),
       startsAt: this.string(item['startsAt']) || null, endsAt: this.string(item['endsAt']) || null,

@@ -5,12 +5,13 @@ import { RouterLink } from '@angular/router';
 import { Observable, defer, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { MarketplaceService } from '../../../../core/data-access/marketplace.service';
 import { LocalizationService } from '../../../../core/localization/localization.service';
-import { Product, Promotion, PromotionEffects, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
+import { DEFAULT_HOME_PROMOTION_BADGE, Product, Promotion, PromotionEffects, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
 import { PageHeaderComponent, StatePanelComponent } from '../../../../shared/components';
+import { HomePromotionBannerComponent } from '../../../../shared/components/home-promotion-banner/home-promotion-banner.component';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
 import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
 import { LocalizedCatalogTextPipe, LocalizedMoneyPipe } from '../../../../shared/localization/localized-format.pipe';
-import { DEFAULT_MEDIA_FRAME, promotionLinksAt } from '../../../../shared/utils/promotion-media.util';
+import { DEFAULT_MEDIA_FRAME } from '../../../../shared/utils/promotion-media.util';
 import { MAX_PROMOTION_VIDEOS, NORMAL_ROTATION_WEIGHT } from '../../../../shared/utils/promotion-rotation.util';
 import { CampaignCutoutComponent } from './campaign-cutout.component';
 import { DEFAULT_HOME_EFFECTS, DISABLED_EFFECTS, PromotionDraft, promotionPayload } from './campaign-draft';
@@ -25,7 +26,7 @@ type ProductDraft = Omit<Product, 'id'> & { id?: string };
 @Component({
   selector: 'cvp-admin-store',
   standalone: true,
-  imports: [FormsModule, RouterLink, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionEffectsComponent, PromotionMediaComponent, CampaignEffectsEditorComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
+  imports: [FormsModule, RouterLink, HomePromotionBannerComponent, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionEffectsComponent, PromotionMediaComponent, CampaignEffectsEditorComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
   templateUrl: './admin-store.component.html',
   styleUrl: './admin-store.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -76,6 +77,20 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     const mediaBackground = !!this.promotionPreviewUrl && this.effectiveMediaFrame?.layout === 'background';
     const home = this.promotionDraft.placement !== 'services';
     return this.promotionDraft.effects ?? (home && !mediaBackground ? DEFAULT_HOME_EFFECTS : DISABLED_EFFECTS);
+  }
+  protected get homePreview(): PromotionDraft {
+    const draft = this.promotionDraft;
+    const title = draft.title.trim();
+    return {
+      ...draft,
+      title: title || this.localization.translate('Campaign title'),
+      badgeText: draft.badgeText.trim() || (title ? DEFAULT_HOME_PROMOTION_BADGE : this.localization.translate('Campaign badge')),
+      subtitle: draft.subtitle.trim() || (title ? '' : this.localization.translate('Campaign description.')),
+      ctaLabel: draft.ctaLabel.trim() || this.localization.translate('View products'),
+      imageUrl: this.promotionPreviewUrl || null,
+      secondaryLinks: draft.secondaryLinks?.filter((link) => link.label.trim() && link.url.trim()),
+      termsText: draft.termsText.trim(),
+    };
   }
   get campaignServiceMissing(): boolean {
     const selected = this.promotionDraft.serviceId;
@@ -274,11 +289,8 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     this.promotionDraft.mediaFrame = { ...frame, backgroundKey: { ...frame.backgroundKey, ...change } };
   }
 
-  previewLinks(place: 'banner' | 'below'): PromotionLink[] {
-    if (this.promotionDraft.placement === 'services') {
-      return place === 'banner' ? (this.promotionDraft.secondaryLinks ?? []).filter((link) => !!link.label.trim()) : [];
-    }
-    return promotionLinksAt(this.promotionDraft.secondaryLinks, place).filter((link) => !!link.label.trim());
+  protected get servicePreviewLinks(): PromotionLink[] {
+    return (this.promotionDraft.secondaryLinks ?? []).filter((link) => !!link.label.trim());
   }
 
   private usePromotionFile(file: File): void {

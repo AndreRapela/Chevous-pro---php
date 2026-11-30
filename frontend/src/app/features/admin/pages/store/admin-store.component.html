@@ -36,7 +36,6 @@
       }
       @if (editingPromotion()) {
         @let defaultButtonLabel = localization.translate(promotionDraft.placement === 'services' ? 'View professionals' : 'View products');
-        @let previewButtonLabel = (promotionDraft.ctaLabel.trim() | appCatalogText) || defaultButtonLabel;
         <div class="card-title-row">
           <h3>{{ promotionDraft.id ? 'Editar campanha' : 'Nova campanha' }}</h3>
           <button class="text-button" type="button" (click)="cancelPromotionEdit()" [disabled]="saving()">Cancelar</button>
@@ -198,33 +197,31 @@
           </form>
           <div class="admin-campaign-preview">
             <span>Prévia</span>
-            <article [class.has-framed-media]="!!promotionPreviewUrl && !!effectiveMediaFrame"
-              [class.has-media-background]="!!promotionPreviewUrl && effectiveMediaFrame?.layout === 'background'"
-              [class.preview-home]="promotionDraft.placement !== 'services'"
-              [style.--preview-bg]="promotionDraft.backgroundColor" [style.color]="promotionDraft.textColor">
-              <cvp-promotion-effects [effects]="previewEffects" />
-              <div>
-                <small data-cvp-no-localize>{{ (promotionDraft.badgeText.trim() | appCatalogText) || localization.translate('Campaign badge') }}</small>
-                <h3 data-cvp-no-localize>{{ (promotionDraft.title.trim() | appCatalogText) || localization.translate('Campaign title') }}</h3>
-                <p data-cvp-no-localize>{{ (promotionDraft.subtitle.trim() | appCatalogText) || localization.translate('Campaign description.') }}</p>
-                @if (promotionDraft.placement === 'services' || promotionDraft.buttonPlacement !== 'below') {
-                  <b data-cvp-no-localize>{{ previewButtonLabel }} →</b>
+            @if (promotionDraft.placement === 'services') {
+              <article [class.has-framed-media]="!!promotionPreviewUrl && !!effectiveMediaFrame"
+                [class.has-media-background]="!!promotionPreviewUrl && effectiveMediaFrame?.layout === 'background'"
+                [style.--preview-bg]="promotionDraft.backgroundColor" [style.color]="promotionDraft.textColor">
+                <cvp-promotion-effects [effects]="previewEffects" />
+                <div>
+                  <small data-cvp-no-localize>{{ (promotionDraft.badgeText.trim() | appCatalogText) || localization.translate('Campaign badge') }}</small>
+                  <h3 data-cvp-no-localize>{{ (promotionDraft.title.trim() | appCatalogText) || localization.translate('Campaign title') }}</h3>
+                  <p data-cvp-no-localize>{{ (promotionDraft.subtitle.trim() | appCatalogText) || localization.translate('Campaign description.') }}</p>
+                  <b data-cvp-no-localize>{{ (promotionDraft.ctaLabel.trim() | appCatalogText) || defaultButtonLabel }} →</b>
+                  @if (servicePreviewLinks.length) {
+                    <div class="campaign-preview-inside-links">@for (link of servicePreviewLinks; track $index) { <span data-cvp-no-localize>{{ link.label | appCatalogText }}</span> }</div>
+                  }
+                </div>
+                @if (promotionPreviewUrl) {
+                  @if (effectiveMediaFrame; as frame) {
+                    <cvp-promotion-media [src]="promotionPreviewUrl" [frame]="frame" [mediaType]="promotionDraft.mediaType ?? 'image'"
+                      [posterUrl]="promotionPoster()?.previewUrl()"
+                      [label]="promotionDraft.mediaType === 'video' ? 'Prévia do vídeo da campanha' : 'Prévia da imagem da campanha'" [preview]="true" />
+                  }
                 }
-                @if (previewLinks('banner').length) {
-                  <div class="campaign-preview-inside-links">@for (link of previewLinks('banner'); track $index) { @if (link.label) { <span data-cvp-no-localize>{{ link.label | appCatalogText }}</span> } }</div>
-                }
-              </div>
-              @if (promotionPreviewUrl) {
-                @if (effectiveMediaFrame; as frame) {
-                  <cvp-promotion-media [src]="promotionPreviewUrl" [frame]="frame" [mediaType]="promotionDraft.mediaType ?? 'image'"
-                    [posterUrl]="promotionPoster()?.previewUrl()"
-                    [label]="promotionDraft.mediaType === 'video' ? 'Prévia do vídeo da campanha' : 'Prévia da imagem da campanha'" [preview]="true" />
-                }
-                @else { <img [src]="promotionPreviewUrl" alt="Prévia da imagem da campanha"> }
-              }
-            </article>
-            @if (promotionDraft.placement !== 'services' && (promotionDraft.buttonPlacement === 'below' || promotionDraft.buttonPlacement === 'both')) { <div class="campaign-preview-below"><b data-cvp-no-localize>{{ previewButtonLabel }} →</b></div> }
-            @if (previewLinks('below').length) { <nav class="campaign-preview-links" aria-label="Prévia dos links">@for (link of previewLinks('below'); track $index) { @if (link.label) { <span data-cvp-no-localize>{{ link.label | appCatalogText }}</span> } }</nav> }
+              </article>
+            } @else {
+              <cvp-home-promotion-banner [campaign]="homePreview" [posterUrl]="promotionPoster()?.previewUrl()" [preview]="true" />
+            }
           </div>
         </div>
       }
