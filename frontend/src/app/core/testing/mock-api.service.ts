@@ -272,6 +272,7 @@ export class MockApiService {
         imageUrl: value.imageUrl ?? null,
         mediaType: value.mediaType ?? 'image',
         mediaFrame: value.mediaFrame ?? null,
+        effects: value.effects ?? null,
         videoDurationMs: value.videoDurationMs ?? null,
         rotationWeight: rotationWeight(value.rotationWeight),
         buttonPlacement: value.buttonPlacement ?? 'banner',

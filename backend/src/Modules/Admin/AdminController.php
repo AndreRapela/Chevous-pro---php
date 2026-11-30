@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace ChezVoust\Modules\Admin;
 
 use ChezVoust\Modules\Catalog\PromotionVideo;
+use ChezVoust\Modules\Catalog\PromotionEffects;
 
 use ChezVoust\Core\ApiException;
 use ChezVoust\Core\Audit;
@@ -279,7 +280,7 @@ final class AdminController extends Controller
     {
         $promotions = $this->db->query(
             'SELECT public_id AS id, placement, service_public_id AS serviceId, title, subtitle, cta_label AS ctaLabel, cta_url AS ctaUrl,
-                    image_url AS imageUrl, media_type AS mediaType, media_frame AS mediaFrame, button_placement AS buttonPlacement,
+                    image_url AS imageUrl, media_type AS mediaType, media_frame AS mediaFrame, effects, button_placement AS buttonPlacement,
                     video_duration_ms AS videoDurationMs, rotation_weight AS rotationWeight,
                     secondary_links AS secondaryLinks, badge_text AS badgeText, terms_text AS termsText,
                     background_color AS backgroundColor, text_color AS textColor, active, starts_at AS startsAt,
@@ -287,6 +288,7 @@ final class AdminController extends Controller
         )->fetchAll();
         foreach ($promotions as &$promotion) {
             $promotion['mediaFrame'] = isset($promotion['mediaFrame']) ? json_decode($promotion['mediaFrame'], true) : null;
+            $promotion['effects'] = isset($promotion['effects']) ? json_decode($promotion['effects'], true) : null;
             $promotion['secondaryLinks'] = is_string($promotion['secondaryLinks'] ?? null)
                 ? (json_decode($promotion['secondaryLinks'], true) ?: [])
                 : [];
@@ -316,6 +318,7 @@ final class AdminController extends Controller
             'imageUrl' => ['nullable', 'string', 'max:1024'], 'badgeText' => ['nullable', 'string', 'max:80'],
             'mediaType' => ['nullable', 'string', 'in:image,video'],
             'mediaFrame' => ['nullable', 'array'],
+            'effects' => ['sometimes', 'nullable', 'array'],
             'videoDurationMs' => ['nullable', 'integer', 'min:1', 'max:60000'],
             'rotationWeight' => ['sometimes', 'integer', 'min:1', 'max:5'],
             'buttonPlacement' => ['nullable', 'string', 'in:banner,below,both'],
@@ -327,12 +330,13 @@ final class AdminController extends Controller
         $this->validateWebPath($data['ctaUrl'] ?? null);
         $this->validateWebPath($data['imageUrl'] ?? null);
         $secondaryLinks = $this->validatePromotionLinks($request->body['secondaryLinks'] ?? []);
+        $data['effects'] = PromotionEffects::validate($data['effects'] ?? null);
         $publicId = Uuid::v4();
         $publication = $this->writePromotion($publicId, $data, function (array $publication) use ($data, $publicId, $secondaryLinks): void {
           $this->db->prepare(
             'INSERT INTO promotions
-                (public_id, placement, service_public_id, title, subtitle, cta_label, cta_url, image_url, media_type, media_frame, video_duration_ms, rotation_weight, button_placement, secondary_links, badge_text, terms_text, background_color, text_color, active, starts_at, ends_at, sort_order, created_at, updated_at)
-             VALUES (:public_id, :placement, :service_public_id, :title, :subtitle, :cta_label, :cta_url, :image_url, :media_type, :media_frame, :video_duration_ms, :rotation_weight, :button_placement, :secondary_links, :badge_text, :terms_text, :background_color, :text_color, :active,
+                (public_id, placement, service_public_id, title, subtitle, cta_label, cta_url, image_url, media_type, media_frame, effects, video_duration_ms, rotation_weight, button_placement, secondary_links, badge_text, terms_text, background_color, text_color, active, starts_at, ends_at, sort_order, created_at, updated_at)
+             VALUES (:public_id, :placement, :service_public_id, :title, :subtitle, :cta_label, :cta_url, :image_url, :media_type, :media_frame, :effects, :video_duration_ms, :rotation_weight, :button_placement, :secondary_links, :badge_text, :terms_text, :background_color, :text_color, :active,
                      :starts_at, :ends_at, :sort_order, UTC_TIMESTAMP(), UTC_TIMESTAMP())'
         )->execute([
             'public_id' => $publicId, 'title' => $data['title'], 'subtitle' => $data['subtitle'] ?? null,
@@ -340,6 +344,7 @@ final class AdminController extends Controller
             'cta_label' => $data['ctaLabel'] ?? null, 'cta_url' => $data['ctaUrl'] ?? null,
             'image_url' => $data['imageUrl'] ?? null, 'media_type' => $data['mediaType'] ?? 'image',
             'media_frame' => $this->encodeMediaFrame($data['mediaFrame'] ?? null),
+            'effects' => $data['effects'] === null ? null : json_encode($data['effects'], JSON_THROW_ON_ERROR),
             'video_duration_ms' => $publication['videoDurationMs'], 'rotation_weight' => $data['rotationWeight'] ?? 3,
             'button_placement' => $data['buttonPlacement'] ?? 'banner',
             'secondary_links' => $secondaryLinks === [] ? null : json_encode($secondaryLinks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
@@ -362,6 +367,7 @@ final class AdminController extends Controller
             'imageUrl' => ['sometimes', 'nullable', 'string', 'max:1024'], 'badgeText' => ['sometimes', 'nullable', 'string', 'max:80'],
             'mediaType' => ['sometimes', 'string', 'in:image,video'],
             'mediaFrame' => ['sometimes', 'nullable', 'array'],
+            'effects' => ['sometimes', 'nullable', 'array'],
             'videoDurationMs' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:60000'],
             'rotationWeight' => ['sometimes', 'integer', 'min:1', 'max:5'],
             'buttonPlacement' => ['sometimes', 'string', 'in:banner,below,both'],
@@ -382,13 +388,17 @@ final class AdminController extends Controller
             'imageUrl' => 'image_url', 'mediaType' => 'media_type', 'mediaFrame' => 'media_frame', 'buttonPlacement' => 'button_placement',
             'videoDurationMs' => 'video_duration_ms', 'rotationWeight' => 'rotation_weight',
             'secondaryLinks' => 'secondary_links', 'badgeText' => 'badge_text', 'termsText' => 'terms_text',
-            'backgroundColor' => 'background_color', 'textColor' => 'text_color', 'active' => 'active',
+            'backgroundColor' => 'background_color', 'textColor' => 'text_color', 'effects' => 'effects', 'active' => 'active',
             'startsAt' => 'starts_at', 'endsAt' => 'ends_at', 'sortOrder' => 'sort_order',
         ];
         if (array_key_exists('secondaryLinks', $data)) {
             $data['secondaryLinks'] = $data['secondaryLinks'] === [] ? null : json_encode($data['secondaryLinks'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
         $values = $data;
+        if (array_key_exists('effects', $data)) {
+            $data['effects'] = PromotionEffects::validate($data['effects']);
+            $values['effects'] = $data['effects'] === null ? null : json_encode($data['effects'], JSON_THROW_ON_ERROR);
+        }
         if (array_key_exists('mediaFrame', $data)) {
             $values['mediaFrame'] = $this->encodeMediaFrame($data['mediaFrame']);
         }

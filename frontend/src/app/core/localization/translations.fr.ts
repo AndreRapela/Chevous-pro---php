@@ -1839,6 +1839,16 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ["Produto não encontrado.", "Produit introuvable."],
   ["Recurso de demonstração não encontrado.", "Cette fonctionnalité est indisponible dans la démo."],
   ["Serviço ou profissional indisponível.", "Le service ou le professionnel est indisponible."],
+  ["Efeitos do banner", "Effets de la bannière"],
+  ["Mostrar círculo", "Afficher le cercle"],
+  ["Cor do círculo", "Couleur du cercle"],
+  ["Tamanho do círculo", "Taille du cercle"],
+  ["Posição horizontal do círculo", "Position horizontale du cercle"],
+  ["Posição vertical do círculo", "Position verticale du cercle"],
+  ["Mostrar faixa diagonal", "Afficher la bande diagonale"],
+  ["Cor da faixa", "Couleur de la bande"],
+  ["Largura da faixa", "Largeur de la bande"],
+  ["Opacidade da faixa", "Opacité de la bande"],
 ];
 
 export const patterns: ReadonlyArray<readonly [pattern: RegExp, replacement: string]> = [

@@ -22,12 +22,17 @@
 .campaign-range output { text-align: right; font-variant-numeric: tabular-nums; }
 .campaign-framing-hint { margin: 0; color: var(--ink-600); font-size: .75rem; }
 .campaign-cutout-button { margin-top: .65rem; }
+.admin-campaign-preview article { background: var(--preview-bg); }
+.admin-campaign-preview article.preview-home:not(.has-media-background) {
+  background: linear-gradient(108deg, var(--preview-bg), color-mix(in srgb, var(--preview-bg) 86%, white));
+}
 .admin-campaign-preview article.has-framed-media { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr); align-items: center; gap: .75rem; }
+.admin-campaign-preview article.has-framed-media:not(.has-media-background) > cvp-promotion-media { position: relative; z-index: 1; }
 .admin-campaign-preview article.has-framed-media > div { width: auto; }
 .admin-campaign-preview article.has-media-background { grid-template-columns: minmax(0, 1fr); }
 .admin-campaign-preview article.has-media-background > div { max-width: 72%; }
 .admin-campaign-preview article.has-media-background::after {
-  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
   background: linear-gradient(90deg, color-mix(in srgb, var(--preview-bg) 88%, transparent), color-mix(in srgb, var(--preview-bg) 60%, transparent) 46%, transparent 90%);
 }
 .campaign-preview-inside-links { display: flex; flex-wrap: wrap; gap: .3rem .65rem; font-size: .75rem; font-weight: 650; text-decoration: underline; }

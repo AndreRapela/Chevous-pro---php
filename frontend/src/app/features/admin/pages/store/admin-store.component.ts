@@ -5,14 +5,16 @@ import { RouterLink } from '@angular/router';
 import { Observable, defer, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { MarketplaceService } from '../../../../core/data-access/marketplace.service';
 import { LocalizationService } from '../../../../core/localization/localization.service';
-import { Product, Promotion, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
+import { Product, Promotion, PromotionEffects, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
 import { PageHeaderComponent, StatePanelComponent } from '../../../../shared/components';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
+import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
 import { LocalizedCatalogTextPipe, LocalizedMoneyPipe } from '../../../../shared/localization/localized-format.pipe';
 import { DEFAULT_MEDIA_FRAME, promotionLinksAt } from '../../../../shared/utils/promotion-media.util';
 import { MAX_PROMOTION_VIDEOS, NORMAL_ROTATION_WEIGHT } from '../../../../shared/utils/promotion-rotation.util';
 import { CampaignCutoutComponent } from './campaign-cutout.component';
-import { PromotionDraft, promotionPayload } from './campaign-draft';
+import { DEFAULT_HOME_EFFECTS, DISABLED_EFFECTS, PromotionDraft, promotionPayload } from './campaign-draft';
+import { CampaignEffectsEditorComponent } from './campaign-effects-editor.component';
 import { MAX_CAMPAIGN_UPLOAD, MAX_CAMPAIGN_VIDEO_INPUT } from './campaign-media-limits';
 import { CampaignPosterComponent } from './campaign-poster.component';
 import { CampaignVideoOptimizerComponent } from './campaign-video-optimizer.component';
@@ -23,7 +25,7 @@ type ProductDraft = Omit<Product, 'id'> & { id?: string };
 @Component({
   selector: 'cvp-admin-store',
   standalone: true,
-  imports: [FormsModule, RouterLink, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionMediaComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
+  imports: [FormsModule, RouterLink, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionEffectsComponent, PromotionMediaComponent, CampaignEffectsEditorComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
   templateUrl: './admin-store.component.html',
   styleUrl: './admin-store.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -68,6 +70,11 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
       return { ...DEFAULT_MEDIA_FRAME, fit: 'cover', ...this.promotionDraft.mediaFrame, layout: 'background' };
     }
     return this.promotionDraft.mediaFrame ?? (this.promotionDraft.mediaType === 'video' ? DEFAULT_MEDIA_FRAME : null);
+  }
+  protected get previewEffects(): PromotionEffects {
+    const mediaBackground = !!this.promotionPreviewUrl && this.effectiveMediaFrame?.layout === 'background';
+    const home = this.promotionDraft.placement !== 'services';
+    return this.promotionDraft.effects ?? (home && !mediaBackground ? DEFAULT_HOME_EFFECTS : DISABLED_EFFECTS);
   }
   get campaignServiceMissing(): boolean {
     const selected = this.promotionDraft.serviceId;

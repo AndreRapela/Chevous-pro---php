@@ -4,6 +4,7 @@ import { MarketplaceService } from '../../../../core/data-access/marketplace.ser
 import { Promotion, ProviderProfile, Service, ServiceCategory } from '../../../../core/models';
 import { ProviderCardComponent, ServiceCardComponent, ServiceIconComponent, StatePanelComponent } from '../../../../shared/components';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
+import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
 import { HorizontalScrollDirective } from '../../../../shared/directives/horizontal-scroll.directive';
 import { categoryPublicPath } from '../../../../shared/utils/public-url.util';
 import { DEFAULT_MEDIA_FRAME, promotionLinksAt } from '../../../../shared/utils/promotion-media.util';
@@ -22,7 +23,7 @@ const DEFAULT_PROMOTION: Promotion = {
 @Component({
   selector: 'cvp-home',
   standalone: true,
-  imports: [HomeHeroComponent, HorizontalScrollDirective, LocalizedCatalogTextPipe, PromotionMediaComponent, ProviderCardComponent, RouterLink, ServiceCardComponent, ServiceIconComponent, StatePanelComponent],
+  imports: [HomeHeroComponent, HorizontalScrollDirective, LocalizedCatalogTextPipe, PromotionEffectsComponent, PromotionMediaComponent, ProviderCardComponent, RouterLink, ServiceCardComponent, ServiceIconComponent, StatePanelComponent],
   template: `
     <cvp-home-hero [(query)]="heroQuery" (searchRequested)="searchServices()" />
     @if (promotion(); as campaign) {
@@ -32,7 +33,8 @@ const DEFAULT_PROMOTION: Promotion = {
             <span class="eyebrow">Loja ChezVoust</span>
             <h2 id="discounts-title">Produtos e ofertas especiais</h2>
           </div>
-          <article class="home-discount-banner" [class.has-media-background]="!!campaign.imageUrl && campaign.mediaFrame?.layout === 'background'" [style.--promo-bg]="campaign.backgroundColor" [style.--promo-text]="campaign.textColor">
+          <article class="home-discount-banner" [class.has-custom-effects]="!!campaign.effects" [class.has-media-background]="!!campaign.imageUrl && campaign.mediaFrame?.layout === 'background'" [style.--promo-bg]="campaign.backgroundColor" [style.--promo-text]="campaign.textColor">
+            @if (campaign.effects; as effects) { <cvp-promotion-effects [effects]="effects" /> }
             <div class="home-discount-copy">
               @if (campaign.badgeText) { <span class="home-discount-pill" data-cvp-no-localize>{{ campaign.badgeText | appCatalogText }}</span> }
               <h3 data-cvp-no-localize>{{ campaign.title | appCatalogText }}</h3>

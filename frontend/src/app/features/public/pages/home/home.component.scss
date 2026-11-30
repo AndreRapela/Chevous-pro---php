@@ -6,6 +6,13 @@
   cvp-promotion-media { width: min(100%, 25rem); }
 }
 
+.home-discount-banner.has-custom-effects {
+  background: linear-gradient(108deg, var(--promo-bg, #096653), color-mix(in srgb, var(--promo-bg, #096653) 86%, white));
+
+  &::before { content: none; }
+  .home-discount-art-framed { z-index: 1; }
+}
+
 .home-discount-banner.has-media-background {
   grid-template-columns: minmax(0, 1fr);
   background: var(--promo-bg, #096653);
@@ -23,7 +30,7 @@
   &::after {
     content: '';
     position: absolute;
-    z-index: 1;
+    z-index: 0;
     inset: 0;
     pointer-events: none;
     background: linear-gradient(90deg, var(--promo-bg, #096653) 0%, color-mix(in srgb, var(--promo-bg, #096653) 82%, transparent) 42%, transparent 90%);

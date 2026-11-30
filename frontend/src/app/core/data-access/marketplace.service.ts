@@ -253,7 +253,7 @@ export class MarketplaceService {
       subtitle: this.string(item['subtitle']), ctaLabel: this.string(item['ctaLabel'], home ? 'View products' : ''),
       ctaUrl: this.string(item['ctaUrl'], home ? '/produtos' : ''), imageUrl: this.string(item['imageUrl']) || null,
       mediaType: this.string(item['mediaType'], 'image') === 'video' ? 'video' : 'image',
-      mediaFrame: this.promotionFrame(item['mediaFrame']),
+      mediaFrame: this.promotionFrame(item['mediaFrame']), effects: item['effects'] as Promotion['effects'],
       videoDurationMs: this.number(item['videoDurationMs']) || null,
       rotationWeight: rotationWeight(this.number(item['rotationWeight'])),
       buttonPlacement: ['below', 'both'].includes(this.string(item['buttonPlacement'])) ? this.string(item['buttonPlacement']) as Promotion['buttonPlacement'] : 'banner',

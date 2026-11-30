@@ -294,6 +294,7 @@ CREATE TABLE IF NOT EXISTS promotions (
     image_url VARCHAR(1024) NULL,
     media_type VARCHAR(10) NOT NULL DEFAULT 'image',
     media_frame JSON NULL,
+    effects JSON NULL,
     video_duration_ms INT UNSIGNED NULL,
     rotation_weight TINYINT UNSIGNED NOT NULL DEFAULT 3,
     button_placement VARCHAR(20) NOT NULL DEFAULT 'banner',

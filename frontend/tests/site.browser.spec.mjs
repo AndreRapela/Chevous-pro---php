@@ -151,7 +151,13 @@ test('uma campanha publicada no serviço exibe um só banner e alterna a foto e 
   const service = {
     id: 'electrical', slug: 'fixture-electrician', name: 'Fixture electrician', categoryId: 'repairs',
     promotions: [
-      { id: 'first', title: 'Priority slots', subtitle: 'Book a visit this week.', imageUrl: artwork },
+      {
+        id: 'first', title: 'Priority slots', subtitle: 'Book a visit this week.', imageUrl: artwork,
+        effects: {
+          circle: { enabled: true, color: '#f26077', x: 76, y: 0, size: 65 },
+          band: { enabled: true, color: '#a8cfb8', width: 35, opacity: 65 },
+        },
+      },
       { id: 'second', title: 'Evening visits', ctaLabel: 'Ver ofertas', ctaUrl: '/ajuda' },
     ],
   };
@@ -172,6 +178,8 @@ test('uma campanha publicada no serviço exibe um só banner e alterna a foto e 
   await expect(banner).toHaveCount(1);
   await expect(banner.getByRole('heading', { level: 1 })).toHaveText(service.name);
   await expect(banner.locator('.service-banner-media img')).toHaveAttribute('src', artwork);
+  await expect(banner.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
+  await expect(banner.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
   const profile = banner.locator('.service-banner-profile');
   await expect(profile).toContainText(first.name);
   await expect(profile.locator('img')).toHaveAttribute('src', first.avatarUrl);
@@ -183,6 +191,7 @@ test('uma campanha publicada no serviço exibe um só banner e alterna a foto e 
   await page.clock.fastForward(60_200);
   await page.clock.runFor(100);
   await expect(banner.locator('.service-banner-title')).toHaveText('Evening visits');
+  await expect(banner.locator('cvp-promotion-effects')).toHaveCount(0);
   await expect(profile).toContainText(second.name);
   await expect(profile.locator('img')).toHaveAttribute('src', second.avatarUrl);
   await expect(profile).toHaveAttribute('href', '/profissionais/professional-2/fixture-robin-brussels');
@@ -245,6 +254,51 @@ test('a prévia e o botão padrão da campanha acompanham o idioma da interface'
   await expect(preview.locator('article b')).toHaveText('Voir les produits →');
   await expect(preview.locator('.campaign-preview-below b')).toHaveText('Voir les produits →');
   await expect(buttonLabel).toHaveAttribute('placeholder', 'Voir les produits');
+});
+
+test('o administrador pode publicar efeitos da campanha com as cores e posições da prévia', async ({ page }) => {
+  let saved;
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  const campaigns = () => saved ? [saved] : [];
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/promotions': campaigns,
+    'GET /api/v1/admin/products': [],
+    'GET /api/v1/notifications': [],
+    'GET /api/v1/home': () => ({ promotions: campaigns(), services: [], categories: [], professionals: [] }),
+    'POST /api/v1/admin/promotions': (request) => saved = { id: 'custom-effects', ...request.postDataJSON() },
+  });
+  await page.setViewportSize({ width: 414, height: 860 });
+  await page.goto(`${origin}/admin/conteudo`);
+  await page.getByRole('button', { name: 'Add campaign' }).click();
+  const form = page.locator('.admin-editor-form');
+  await form.locator('[name=promotionTitle]').fill('Spring store offers');
+  await form.getByText('Banner effects', { exact: true }).click();
+  const preview = page.locator('.admin-campaign-preview article');
+  const circleToggle = form.getByRole('checkbox', { name: 'Show circle' });
+  await circleToggle.uncheck();
+  await expect(preview.locator('.promotion-effect-circle')).toHaveCount(0);
+  await circleToggle.check();
+  await form.getByLabel('Circle colour').fill('#f26077');
+  await form.getByRole('slider', { name: 'Circle horizontal position' }).fill('76');
+  await form.getByLabel('Band colour').fill('#a8cfb8');
+  await form.getByRole('slider', { name: 'Band width' }).fill('35');
+  await form.getByRole('slider', { name: 'Band opacity' }).fill('65');
+  await expect(preview.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
+  await expect(preview.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
+  await form.getByRole('button', { name: 'Save campaign' }).click();
+  await expect(form).toHaveCount(0);
+  expect(saved.effects).toMatchObject({
+    circle: { enabled: true, color: '#f26077', x: 76 },
+    band: { enabled: true, color: '#a8cfb8', width: 35, opacity: 65 },
+  });
+
+  await page.goto(origin);
+  const banner = page.locator('.home-discount-banner.has-custom-effects');
+  await expect(banner.getByRole('heading')).toHaveText('Spring store offers');
+  await expect(banner.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
+  await expect(banner.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
+  expect(await banner.evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
 });
 
 test('o administrador pode salvar uma campanha exclusiva para um serviço', async ({ page }) => {

@@ -1839,6 +1839,16 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ["Produto não encontrado.", "Product not found."],
   ["Recurso de demonstração não encontrado.", "This feature is unavailable in the demo."],
   ["Serviço ou profissional indisponível.", "The service or professional is unavailable."],
+  ["Efeitos do banner", "Banner effects"],
+  ["Mostrar círculo", "Show circle"],
+  ["Cor do círculo", "Circle colour"],
+  ["Tamanho do círculo", "Circle size"],
+  ["Posição horizontal do círculo", "Circle horizontal position"],
+  ["Posição vertical do círculo", "Circle vertical position"],
+  ["Mostrar faixa diagonal", "Show diagonal band"],
+  ["Cor da faixa", "Band colour"],
+  ["Largura da faixa", "Band width"],
+  ["Opacidade da faixa", "Band opacity"],
 ];
 
 export const patterns: ReadonlyArray<readonly [pattern: RegExp, replacement: string]> = [

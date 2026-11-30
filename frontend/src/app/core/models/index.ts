@@ -84,6 +84,7 @@ export interface Promotion {
   imageUrl: string | null;
   mediaType?: 'image' | 'video';
   mediaFrame?: PromotionMediaFrame | null;
+  effects?: PromotionEffects | null;
   videoDurationMs?: number | null;
   rotationWeight?: number;
   buttonPlacement?: 'banner' | 'below' | 'both';
@@ -102,6 +103,11 @@ export interface PromotionLink {
   label: string;
   url: string;
   placement?: 'banner' | 'below' | 'both';
+}
+
+export interface PromotionEffects {
+  circle: { enabled: boolean; color: string; x: number; y: number; size: number };
+  band: { enabled: boolean; color: string; width: number; opacity: number };
 }
 
 export interface PromotionMediaFrame {

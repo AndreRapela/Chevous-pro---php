@@ -34,6 +34,7 @@
   background: linear-gradient(103deg, var(--banner-bg) 10%, color-mix(in srgb, var(--banner-bg) 90%, transparent) 49%, color-mix(in srgb, var(--banner-bg) 58%, transparent));
 }
 
+.service-detail-copy, .service-detail-art { position: relative; z-index: 2; }
 .service-detail-copy { display: grid; justify-items: start; min-width: 0; gap: clamp(.32rem, 1vw, .8rem); }
 .service-detail-copy .service-banner-title {
   max-width: 20ch;

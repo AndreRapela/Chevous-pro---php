@@ -9,6 +9,7 @@ import { SeoService } from '../../../../core/seo/seo.service';
 import { LocalizationService } from '../../../../core/localization/localization.service';
 import { LocalizedCatalogTextPipe } from '../../../../shared/localization/localized-format.pipe';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
+import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
 import { DEFAULT_MEDIA_FRAME } from '../../../../shared/utils/promotion-media.util';
 import { nextPromotionIndex, PROMOTION_SLOT_MS } from '../../../../shared/utils/promotion-rotation.util';
 import { providerPublicPath } from '../../../../shared/utils/public-url.util';
@@ -17,7 +18,7 @@ import { serviceInitial } from '../../../../shared/utils/service-name.util';
 @Component({
   selector: 'cvp-service-detail',
   standalone: true,
-  imports: [LocalizedCatalogTextPipe, PromotionMediaComponent, ProviderCardComponent, RouterLink, StatePanelComponent],
+  imports: [LocalizedCatalogTextPipe, PromotionEffectsComponent, PromotionMediaComponent, ProviderCardComponent, RouterLink, StatePanelComponent],
   template: `
     @if (loading()) { <div class="container section"><cvp-state-panel kind="loading" /></div> }
     @else if (error()) { <div class="container section"><cvp-state-panel kind="error" title="Serviço indisponível" [message]="error()" (retry)="load()" /></div> }
@@ -26,6 +27,7 @@ import { serviceInitial } from '../../../../shared/utils/service-name.util';
       @if (campaign) {
         <section class="service-detail-hero">
           <article #banner class="container service-detail-grid" [style.--banner-bg]="campaign.backgroundColor" [style.--banner-text]="campaign.textColor">
+            @if (campaign.effects; as effects) { <cvp-promotion-effects [effects]="effects" /> }
             @if (campaign.imageUrl; as artwork) {
               <div class="service-banner-media" aria-hidden="true">
                 <cvp-promotion-media [src]="artwork" [frame]="backgroundFrame()" [mediaType]="campaign.mediaType ?? 'image'" />

@@ -123,7 +123,7 @@ final class CatalogController extends Controller
             : "placement = 'services' AND (service_public_id IS NULL OR service_public_id = :service_id)";
         $statement = $this->db->prepare(
             'SELECT public_id AS id, title, subtitle, cta_label AS ctaLabel, cta_url AS ctaUrl,
-                    image_url AS imageUrl, media_type AS mediaType, media_frame AS mediaFrame, button_placement AS buttonPlacement,
+                    image_url AS imageUrl, media_type AS mediaType, media_frame AS mediaFrame, effects, button_placement AS buttonPlacement,
                     video_duration_ms AS videoDurationMs, rotation_weight AS rotationWeight,
                     secondary_links AS secondaryLinks, badge_text AS badgeText, terms_text AS termsText,
                     background_color AS backgroundColor, text_color AS textColor
@@ -141,6 +141,7 @@ final class CatalogController extends Controller
         }));
         foreach ($promotions as &$promotion) {
             $promotion['mediaFrame'] = isset($promotion['mediaFrame']) ? json_decode($promotion['mediaFrame'], true) : null;
+            $promotion['effects'] = isset($promotion['effects']) ? json_decode($promotion['effects'], true) : null;
             $promotion['secondaryLinks'] = is_string($promotion['secondaryLinks'] ?? null)
                 ? (json_decode($promotion['secondaryLinks'], true) ?: [])
                 : [];

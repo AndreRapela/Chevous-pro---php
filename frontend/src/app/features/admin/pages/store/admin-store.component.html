@@ -183,6 +183,7 @@
               <label class="span-two">Condições<small>Aparecem abaixo da publicidade.</small><input name="promotionTerms" [(ngModel)]="promotionDraft.termsText" maxlength="300"></label>
               <label>Cor do fundo<input name="promotionBackground" [(ngModel)]="promotionDraft.backgroundColor" type="color"></label>
               <label>Cor do texto<input name="promotionText" [(ngModel)]="promotionDraft.textColor" type="color"></label>
+              <cvp-campaign-effects-editor class="span-two" [effects]="previewEffects" (effectsChange)="promotionDraft.effects = $event" />
               <label class="span-two">Frequência de exibição
                 <select name="promotionFrequency" [ngModel]="promotionDraft.rotationWeight ?? 3" (ngModelChange)="promotionDraft.rotationWeight = $event">
                   @for (label of rotationOptions; track label; let index = $index) {
@@ -199,7 +200,9 @@
             <span>Prévia</span>
             <article [class.has-framed-media]="!!promotionPreviewUrl && !!effectiveMediaFrame"
               [class.has-media-background]="!!promotionPreviewUrl && effectiveMediaFrame?.layout === 'background'"
-              [style.background]="promotionDraft.backgroundColor" [style.--preview-bg]="promotionDraft.backgroundColor" [style.color]="promotionDraft.textColor">
+              [class.preview-home]="promotionDraft.placement !== 'services'"
+              [style.--preview-bg]="promotionDraft.backgroundColor" [style.color]="promotionDraft.textColor">
+              <cvp-promotion-effects [effects]="previewEffects" />
               <div>
                 <small data-cvp-no-localize>{{ (promotionDraft.badgeText.trim() | appCatalogText) || localization.translate('Campaign badge') }}</small>
                 <h3 data-cvp-no-localize>{{ (promotionDraft.title.trim() | appCatalogText) || localization.translate('Campaign title') }}</h3>

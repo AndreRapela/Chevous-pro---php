@@ -122,8 +122,12 @@ try {
     };
     $legacy = $admin->createPromotion($request(['title' => 'Legacy home fixture']), [], null)->payload['data']['id'];
     $allServices = $admin->createPromotion($request(['title' => 'All services fixture', 'placement' => 'services']), [], null)->payload['data']['id'];
+    $effects = [
+        'circle' => ['enabled' => true, 'color' => '#f26077', 'x' => 76, 'y' => 0, 'size' => 65],
+        'band' => ['enabled' => true, 'color' => '#a8cfb8', 'width' => 35, 'opacity' => 65],
+    ];
     $specific = $admin->createPromotion($request([
-        'title' => 'Specific service fixture', 'placement' => 'services', 'serviceId' => $firstService,
+        'title' => 'Specific service fixture', 'placement' => 'services', 'serviceId' => $firstService, 'effects' => $effects,
     ]), [], null)->payload['data']['id'];
     $homeCampaigns = static fn (): array => array_column($catalog->home($request(), [], null)->payload['data']['promotions'], 'id');
     $serviceCampaigns = static fn (string $id): array => array_column(
@@ -132,9 +136,15 @@ try {
     verify($homeCampaigns() === [$legacy], 'Only home campaigns are visible on the home page.');
     verify($serviceCampaigns($firstService) === [$specific, $allServices], 'A service receives its own and shared campaigns.');
     verify($serviceCampaigns($otherService) === [$allServices], 'An unrelated service receives only shared campaigns.');
+    $serviceEffects = array_column($catalog->service($request(), ['id' => $firstService], null)->payload['data']['promotions'], 'effects', 'id');
+    verify($serviceEffects[$specific] == $effects && $serviceEffects[$allServices] === null, 'Service banners publish the saved effects and accept legacy campaigns.');
+    $effects['band']['enabled'] = false;
+    $admin->updatePromotion($request(['effects' => $effects]), ['id' => $specific], null);
     $moved = $admin->updatePromotion($request(['placement' => 'home']), ['id' => $specific], null)->payload['data'];
     verify($moved['serviceId'] === null && $homeCampaigns() === [$specific, $legacy], 'Moving a campaign home clears the old service target.');
     verify($serviceCampaigns($firstService) === [$allServices], 'Moving a campaign removes it from the former service.');
+    $homeEffects = array_column($catalog->home($request(), [], null)->payload['data']['promotions'], 'effects', 'id');
+    verify($homeEffects[$specific] == $effects && $homeEffects[$legacy] === null, 'Home banners retain effects and disabled settings on placement changes.');
 
     echo "PASS campaign registrations, placement, references, cleanup and public rate-limit buckets.\n";
 } finally {
