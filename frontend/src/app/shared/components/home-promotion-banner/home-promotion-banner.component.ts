@@ -33,7 +33,8 @@ import { PromotionMediaComponent } from '../promotion-media/promotion-media.comp
           </nav>
         }
       </div>
-      <div class="home-discount-art" [class.home-discount-art-framed]="!!mediaFrame">
+      <div class="home-discount-art" [class.home-discount-art-framed]="!!mediaFrame"
+        [class.home-discount-art-laundry]="!mediaFrame && offer.imageUrl === '/images/promo-laundry-discount-v1.webp'">
         @if (offer.imageUrl; as artwork) {
           @if (mediaFrame) {
             <cvp-promotion-media [src]="artwork" [frame]="mediaFrame" [mediaType]="offer.mediaType ?? 'image'"

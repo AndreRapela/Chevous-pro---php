@@ -335,6 +335,57 @@ test('o administrador pode publicar efeitos da campanha com as cores e posiçõe
   expect(await banner.evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
 });
 
+test('a lavadora ocupa a coluna de arte na home e na prévia', async ({ page }) => {
+  const campaign = {
+    id: 'laundry-campaign', title: 'Home essentials', subtitle: 'Selected products for your home.',
+    imageUrl: '/images/promo-laundry-discount-v1.webp', ctaLabel: 'Shop the store', ctaUrl: '/produtos',
+    backgroundColor: '#096653', textColor: '#ffffff', active: true,
+  };
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': adminSession,
+    'GET /api/v1/admin/promotions': [campaign],
+    'GET /api/v1/admin/products': [],
+    'GET /api/v1/notifications': [],
+    'GET /api/v1/home': { promotions: [campaign], services: [], categories: [], professionals: [] },
+  });
+  await page.setViewportSize({ width: 590, height: 860 });
+  const measure = async (banner, width) => {
+    await banner.evaluate((article, width) => { article.parentElement.style.width = width + 'px'; }, width);
+    const image = banner.locator('.home-discount-art img');
+    await expect(image).toHaveJSProperty('naturalWidth', 720);
+    return image.evaluate((element) => {
+      const imageBox = element.getBoundingClientRect();
+      const column = element.parentElement.getBoundingClientRect();
+      return {
+        width: Math.round(imageBox.width),
+        columnWidth: Math.round(column.width),
+        top: Math.round(imageBox.top - column.top),
+        bottom: Math.round(imageBox.bottom - column.bottom),
+      };
+    });
+  };
+
+  await page.goto(origin);
+  const homeBanner = page.locator('.home-discount-banner');
+  const homeLayout = await measure(homeBanner, 420);
+  expect(homeLayout.width).toBeGreaterThan(homeLayout.columnWidth * 1.3);
+  expect(homeLayout.top).toBeGreaterThanOrEqual(0);
+  expect(homeLayout.bottom).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  const desktopLayout = await measure(homeBanner, 900);
+  expect(desktopLayout.width).toBeGreaterThan(homeLayout.width);
+  expect(desktopLayout.top).toBeGreaterThanOrEqual(0);
+
+  await page.setViewportSize({ width: 590, height: 860 });
+  await page.goto(`${origin}/admin/conteudo`);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const preview = page.locator('.admin-campaign-preview .home-discount-banner');
+  expect(await measure(preview, 420)).toEqual(homeLayout);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  expect(await measure(preview, 900)).toEqual(desktopLayout);
+});
+
 test('o administrador pode salvar uma campanha exclusiva para um serviço', async ({ page }) => {
   const saved = [];
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));

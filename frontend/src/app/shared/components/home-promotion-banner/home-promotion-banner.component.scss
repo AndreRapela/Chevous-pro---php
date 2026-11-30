@@ -114,6 +114,16 @@
   filter: drop-shadow(0 10px 12px rgba(26, 60, 51, .2));
 }
 
+.home-discount-art-laundry > img {
+  // Allow the transparent sides of the 720 × 377 illustration to extend beyond the image column.
+  inset: auto 0 0 auto;
+  width: min(145%, calc(var(--artwork-height) * 1.9));
+  max-width: none;
+  height: auto;
+  padding: 0;
+  transform: translateX(12%);
+}
+
 .home-discount-art-framed {
   display: grid;
   place-items: center;
