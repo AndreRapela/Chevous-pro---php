@@ -62,7 +62,7 @@ import { environment } from '../../../../../environments/environment';
       }
       <div class="login-registration">
         <p>Ainda não tem conta?</p>
-        <a class="btn btn-secondary btn-block" routerLink="/cadastro">Crie sua conta</a>
+        <a class="btn btn-primary btn-block" routerLink="/cadastro">Crie sua conta</a>
       </div>
     </cvp-auth-shell>
   `,
