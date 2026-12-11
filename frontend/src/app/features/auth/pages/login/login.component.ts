@@ -123,7 +123,7 @@ export class LoginComponent {
           return;
         }
         const requested = this.route.snapshot.queryParamMap.get('returnUrl');
-        const landingPage = user.role === 'admin' ? this.auth.homeFor(user) : '/';
+        const landingPage = environment.hostedDemo || user.role === 'admin' ? this.auth.homeFor(user) : '/';
         const target = requested?.startsWith('/') && !requested.startsWith('//') ? requested : landingPage;
         void this.router.navigateByUrl(target);
       },
