@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, combineLatest, distinctUntilChanged, finalize, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { AuthService, EmailChangeChallenge } from '../../../../core/auth/auth.service';
+import type { User } from '../../../../core/models';
 import { authLinkToken } from '../../auth-link-token';
 import { AuthShellComponent } from '../../layout/auth-shell.component';
 
@@ -199,7 +200,7 @@ export class VerifyEmailComponent implements OnInit {
       this.emailChange.set(change);
       this.verificationEmail.set(this.readVerificationEmail());
       if (token) {
-        this.confirm(change ? this.auth.confirmEmailChange({ token }) : this.auth.verifyEmail(token), true);
+        this.confirm(change ? this.auth.confirmEmailChange({ token }) : this.auth.verifyEmail({ token }), true);
       } else if (!change && !this.canEnterCode() && !this.verified()) {
         void this.router.navigateByUrl(this.accountPath() ?? '/entrar', { replaceUrl: true });
       }
@@ -216,7 +217,7 @@ export class VerifyEmailComponent implements OnInit {
     const code = this.form.controls.code;
     code.markAsTouched();
     if (code.invalid || !this.canEnterCode() || this.verifying() || this.resending()) return;
-    this.confirm(change ? this.auth.confirmEmailChange({ code: code.value }) : this.auth.verifyEmailCode(this.knownEmail(), code.value));
+    this.confirm(change ? this.auth.confirmEmailChange({ code: code.value }) : this.auth.verifyEmail({ email: this.knownEmail(), code: code.value }));
   }
 
   resend(): void {
@@ -247,23 +248,30 @@ export class VerifyEmailComponent implements OnInit {
     });
   }
 
-  private confirm(request: Observable<void>, fromLink = false): void {
+  private confirm(request: Observable<User | void>, fromLink = false): void {
     if (this.verifying() || this.verified()) return;
     this.verifying.set(true);
     this.loadingLink.set(fromLink);
     this.error.set('');
     this.resent.set(false);
     request.pipe(
-      switchMap(() => this.signedIn() && !this.otherAccount()
-        ? this.auth.refreshProfile().pipe(catchError(() => of(null)))
-        : of(null)),
+      switchMap((user) => !user && this.signedIn() && !this.otherAccount()
+        ? this.auth.refreshProfile().pipe(map(() => user), catchError(() => of(user)))
+        : of(user)),
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.verifying.set(false);
         this.loadingLink.set(false);
       })
     ).subscribe({
-      next: () => this.verified.set(true),
+      next: (user) => {
+        if (user) {
+          const destination = user.role === 'admin' ? this.auth.homeFor(user) : '/';
+          void this.router.navigateByUrl(destination, { replaceUrl: true });
+          return;
+        }
+        this.verified.set(true);
+      },
       error: (failure: Error) => this.error.set(failure.message)
     });
   }

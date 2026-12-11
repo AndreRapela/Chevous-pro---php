@@ -849,12 +849,15 @@ for (const [hasSession, description] of [
   test(description, async ({ page }) => {
     if (hasSession) await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
     const email = 'new-customer@example.invalid';
+    const account = { id: 'new-customer', name: 'Fixture Customer', email, role: 'customer', emailVerified: true };
+    const verifiedSession = { ...adminSession, user: account };
+    let activeSession = adminSession;
     const resend = [];
     const proof = [];
     await stubApi(page, {
-      'POST /api/v1/auth/refresh': { ...adminSession, user: { ...adminSession.user, emailVerified: true } },
+      'POST /api/v1/auth/refresh': () => activeSession,
       'POST /api/v1/auth/register/customer': {
-        user: { id: 'new-customer', name: 'Fixture Customer', email, role: 'customer', emailVerified: false },
+        user: { ...account, emailVerified: false },
       },
       'POST /api/v1/auth/email/resend': (request) => {
         resend.push(request.postDataJSON());
@@ -862,8 +865,10 @@ for (const [hasSession, description] of [
       },
       'POST /api/v1/auth/email/verify': (request) => {
         proof.push(request.postDataJSON());
-        return {};
+        activeSession = verifiedSession;
+        return verifiedSession;
       },
+      'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
     });
     await page.goto(`${origin}/cadastro`);
     const register = page.locator('cvp-register form');
@@ -899,28 +904,26 @@ for (const [hasSession, description] of [
 
     await confirmation.getByRole('textbox', { name: 'Confirmation code' }).fill('012345');
     await confirmation.getByRole('button', { name: 'Confirm code' }).click();
-    await expect(confirmation.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(`${origin}/`);
     expect(proof).toEqual([{ email, code: '012345' }]);
-    await expect(confirmation.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/entrar');
+    await expect(page.locator('.user-shortcut')).toHaveAttribute('href', '/conta');
+    await page.reload();
+    await expect(page.locator('.user-shortcut')).toHaveAttribute('href', '/conta');
   });
 }
 
 test('o login de cliente pendente leva à confirmação sem abrir uma sessão', async ({ page }) => {
   const user = { id: 'pending-customer', name: 'Pending Customer', email: 'pending@example.invalid', role: 'customer', emailVerified: false };
   const session = { ...adminSession, user: { ...user, emailVerified: true } };
-  let verified = false;
   const proof = [];
   await stubApi(page, {
-    'POST /api/v1/auth/login': session,
-    'POST /api/v1/auth/refresh': session,
     'POST /api/v1/auth/email/verify': (request) => {
       proof.push(request.postDataJSON());
-      verified = true;
-      return {};
+      return session;
     },
     'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
   });
-  await page.route('**/api/v1/auth/login', route => verified ? route.fallback() : route.fulfill({
+  await page.route('**/api/v1/auth/login', route => route.fulfill({
     status: 403,
     json: { error: { code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Confirme seu e-mail para realizar esta ação.' } },
   }));
@@ -939,14 +942,9 @@ test('o login de cliente pendente leva à confirmação sem abrir uma sessão', 
   await expect(confirmation.locator('input')).toHaveCount(1);
   await confirmation.getByRole('textbox', { name: 'Confirmation code' }).fill('735001');
   await confirmation.getByRole('button', { name: 'Confirm code' }).click();
-  await expect(confirmation.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
-  expect(proof).toEqual([{ email: user.email, code: '735001' }]);
-  await confirmation.getByRole('link', { name: 'Sign in', exact: true }).click();
-  await login.locator('input[type=email]').fill(user.email);
-  await login.locator('input[type=password]').fill('Fixture!8pass');
-  await login.locator('button[type=submit]').click();
   await expect(page).toHaveURL(`${origin}/`);
+  await expect(page.locator('.user-shortcut')).toHaveAttribute('href', '/conta');
+  expect(proof).toEqual([{ email: user.email, code: '735001' }]);
   expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBe('1');
 });
 
@@ -959,20 +957,31 @@ test('a área do cliente exige confirmação mesmo quando há uma sessão anteri
   await expect(page.locator('.verification-address')).toHaveText(user.email);
 });
 
-test('o link de confirmação funciona fora da sessão de cadastro ou login', async ({ page }) => {
+test('o link de confirmação abre a home com a conta conectada', async ({ page }) => {
   const token = 'a'.repeat(64);
+  const user = { id: 'linked-customer', name: 'Link Customer', email: 'link@example.invalid', role: 'customer', emailVerified: true };
   const proof = [];
   await stubApi(page, {
     'POST /api/v1/auth/email/verify': (request) => {
       proof.push(request.postDataJSON());
-      return {};
+      return { ...adminSession, user };
     },
+    'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
   });
   await page.goto(`${origin}/verificar-email#token=${token}`);
-  const confirmation = page.locator('cvp-verify-email');
-  await expect(confirmation.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
-  await expect(confirmation.locator('input')).toHaveCount(0);
+  await expect(page).toHaveURL(`${origin}/`);
+  await expect(page.locator('.user-shortcut')).toHaveAttribute('href', '/conta');
   expect(proof).toEqual([{ token }]);
+});
+
+test('um link de confirmação expirado mantém a conta desconectada', async ({ page }) => {
+  await page.route('**/api/v1/auth/email/verify', route => route.fulfill({
+    status: 422,
+    json: { error: { code: 'INVALID_VERIFICATION_TOKEN', message: 'O link de verificação é inválido ou expirou.' } },
+  }));
+  await page.goto(`${origin}/verificar-email#token=${'b'.repeat(64)}`);
+  await expect(page.locator('cvp-verify-email').getByRole('alert')).toHaveText('The verification link is invalid or has expired.');
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
 });
 
 test('o vídeo da campanha carrega perto da tela e só toca quando aparece', async ({ page }) => {

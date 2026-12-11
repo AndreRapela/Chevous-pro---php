@@ -166,17 +166,7 @@ final class AuthController extends Controller
         }
 
         $tokens = $this->createSession($user, $request);
-        $this->db->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = :id')
-            ->execute(['id' => $user['id']]);
-        $this->audit->record((int) $user['id'], 'auth.login', 'user', $user['public_id'], $request);
-
-        return Response::data([
-            'user' => $this->publicUser($user),
-            'accessToken' => $tokens['accessToken'],
-            'tokenType' => 'Bearer',
-            'expiresIn' => $tokens['expiresIn'],
-            'sessionExpiresAt' => $tokens['sessionExpiresAt'],
-        ]);
+        return $this->sessionResponse($user, $tokens);
     }
 
     public function refresh(Request $request, array $params, ?array $auth): Response
@@ -591,17 +581,17 @@ final class AuthController extends Controller
                 throw $invalid;
             }
             // Reenvio e confirmação bloqueiam primeiro a conta, em ordem consistente.
-            $user = $this->db->prepare(
+            $markVerified = $this->db->prepare(
                 "UPDATE users SET email_verified_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP()
                  WHERE id = :id AND status = 'active' AND deleted_at IS NULL AND email_verified_at IS NULL"
             );
-            $user->execute(['id' => $token['user_id']]);
+            $markVerified->execute(['id' => $token['user_id']]);
             $redeem = $this->db->prepare(
                 'UPDATE email_verification_tokens SET used_at = UTC_TIMESTAMP()
                  WHERE id = :id AND used_at IS NULL AND expires_at > UTC_TIMESTAMP()'
             );
             $redeem->execute(['id' => $token['id']]);
-            if ($user->rowCount() !== 1 || $redeem->rowCount() !== 1) {
+            if ($markVerified->rowCount() !== 1 || $redeem->rowCount() !== 1) {
                 throw $invalid;
             }
             $this->db->prepare('UPDATE email_verification_tokens SET used_at = UTC_TIMESTAMP() WHERE user_id = :id AND used_at IS NULL')
@@ -614,6 +604,13 @@ final class AuthController extends Controller
                 'E-mail confirmado',
                 'Seu endereço de e-mail foi confirmado e todos os recursos da conta estão disponíveis.'
             );
+            $profile = $this->db->prepare(
+                'SELECT id, public_id, role, name, email, phone, avatar_path, avatar_updated_at, email_verified_at
+                 FROM users WHERE id = :id'
+            );
+            $profile->execute(['id' => $token['user_id']]);
+            $user = $profile->fetch();
+            $tokens = $this->createSession($user, $request);
             $this->db->commit();
         } catch (\Throwable $exception) {
             if ($this->db->inTransaction()) {
@@ -621,7 +618,7 @@ final class AuthController extends Controller
             }
             throw $exception;
         }
-        return Response::data(['message' => 'E-mail verificado com sucesso.']);
+        return $this->sessionResponse($user, $tokens);
     }
 
     private function findVerificationByCode(int $userId, string $code): array|false
@@ -672,8 +669,22 @@ final class AuthController extends Controller
             'user_agent' => mb_substr($request->headers['user-agent'] ?? 'unknown', 0, 500),
             'expires' => gmdate('Y-m-d H:i:s', $expiresAt),
         ]);
-        $this->setRefreshCookie($refreshToken, $expiresAt);
-        return ['accessToken' => $accessToken, 'expiresIn' => $accessTtl, 'sessionExpiresAt' => gmdate('Y-m-d\TH:i:s\Z', $expiresAt)];
+        $this->db->prepare('UPDATE users SET last_login_at = UTC_TIMESTAMP(), updated_at = UTC_TIMESTAMP() WHERE id = :id')
+            ->execute(['id' => $user['id']]);
+        $this->audit->record((int) $user['id'], 'auth.login', 'user', $user['public_id'], $request);
+        return ['accessToken' => $accessToken, 'refreshToken' => $refreshToken, 'expiresIn' => $accessTtl, 'expiresAt' => $expiresAt];
+    }
+
+    private function sessionResponse(array $user, array $tokens): Response
+    {
+        $this->setRefreshCookie($tokens['refreshToken'], $tokens['expiresAt']);
+        return Response::data([
+            'user' => $this->publicUser($user),
+            'accessToken' => $tokens['accessToken'],
+            'tokenType' => 'Bearer',
+            'expiresIn' => $tokens['expiresIn'],
+            'sessionExpiresAt' => gmdate('Y-m-d\TH:i:s\Z', $tokens['expiresAt']),
+        ]);
     }
 
     private function setRefreshCookie(string $token, int $expiresAt): void

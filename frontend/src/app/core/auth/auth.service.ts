@@ -22,11 +22,7 @@ export class AuthService {
   login(payload: LoginPayload): Observable<User> {
     this.busy.set(true);
     return this.api.post<AuthSession>('auth/login', payload).pipe(
-      map((session) => {
-        const user = this.normalizeUser(session.user);
-        if (user.emailVerified === true) this.session.save(user, session.accessToken, session.sessionExpiresAt);
-        return user;
-      }),
+      map((session) => this.acceptSession(session)),
       finalize(() => this.busy.set(false))
     );
   }
@@ -71,12 +67,10 @@ export class AuthService {
     return this.api.post<unknown>('auth/password/reset', { token, password }).pipe(map(() => undefined));
   }
 
-  verifyEmail(token: string): Observable<void> {
-    return this.api.post<unknown>('auth/email/verify', { token }).pipe(map(() => undefined));
-  }
-
-  verifyEmailCode(email: string, code: string): Observable<void> {
-    return this.api.post<unknown>('auth/email/verify', { email, code }).pipe(map(() => undefined));
+  verifyEmail(proof: { token: string } | { email: string; code: string }): Observable<User | undefined> {
+    return this.api.post<AuthSession | { message: string }>('auth/email/verify', proof).pipe(
+      map((response) => 'user' in response && response.user.emailVerified === true ? this.acceptSession(response) : undefined)
+    );
   }
 
   resendEmailVerification(email: string): Observable<void> {
@@ -130,6 +124,12 @@ export class AuthService {
   }
 
   accessToken(): string | null { return this.session.accessToken; }
+
+  private acceptSession(session: AuthSession): User {
+    const user = this.normalizeUser(session.user);
+    if (user.emailVerified === true) this.session.save(user, session.accessToken, session.sessionExpiresAt);
+    return user;
+  }
 
   private normalizeUser(raw: User): User {
     const candidate = String(raw.role) === 'professional' ? 'provider' : raw.role;
