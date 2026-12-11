@@ -70,6 +70,10 @@ import { environment } from '../../../../../environments/environment';
     .password-recovery-link:hover { text-decoration: underline; }
     .demo-role-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
     .demo-role-shortcuts .btn { min-height: 2.75rem; padding: .4rem .25rem; font-size: .82rem; text-align: center; overflow-wrap: anywhere; }
+    @media (max-width: 41.99rem) {
+      .demo-role-shortcuts { grid-template-columns: minmax(0, 1fr); }
+      .demo-role-shortcuts .btn { padding-inline: .75rem; overflow-wrap: normal; }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
