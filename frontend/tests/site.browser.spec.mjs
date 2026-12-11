@@ -789,7 +789,7 @@ test('o retorno após a expiração do cookie mostra o aviso', async ({ page }) 
   await expect(page.locator('.session-notice')).toHaveCount(0);
 });
 
-test('sair da conta mostra a confirmação e limpa a sessão', async ({ page }) => {
+test('sair da conta limpa a sessão e volta à home sem aviso', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
   await stubApi(page, {
     'POST /api/v1/auth/refresh': adminSession,
@@ -801,7 +801,7 @@ test('sair da conta mostra a confirmação e limpa a sessão', async ({ page }) 
   await page.goto(`${origin}/admin`);
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(`${origin}/`);
-  await expect(page.locator('.session-notice [role=status]')).toHaveText('You have signed out.');
+  await expect(page.locator('.session-notice')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
 });
 
@@ -821,7 +821,7 @@ test('o menu móvel da home permite sair da conta e voltar às opções de visit
   await expect(drawer.getByRole('link', { name: 'My dashboard' })).toBeVisible();
   await drawer.getByRole('button', { name: 'Sign out' }).click();
   await expect(drawer).not.toBeVisible();
-  await expect(page.locator('.session-notice [role=status]')).toHaveText('You have signed out.');
+  await expect(page.locator('.session-notice')).toHaveCount(0);
   expect(signOuts).toBe(1);
   expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
   await openMenu.click();

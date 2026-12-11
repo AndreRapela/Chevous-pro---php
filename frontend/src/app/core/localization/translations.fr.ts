@@ -1684,7 +1684,6 @@ export const translations: ReadonlyArray<readonly [source: string, translation: 
   ["Token de autenticação inválido.", "Jeton d’authentification invalide."],
   ["Sua sessão não está mais ativa.", "Votre session n’est plus active."],
   ['Sua sessão foi encerrada. Entre novamente para continuar.', 'Votre session est terminée. Reconnectez-vous pour continuer.'],
-  ['Você saiu da sua conta.', 'Vous êtes déconnecté.'],
   ["Você não possui permissão para esta ação.", "Vous n’avez pas l’autorisation d’effectuer cette action."],
   ["Confirme seu e-mail para realizar esta ação.", "Confirmez votre adresse e-mail pour effectuer cette action."],
   ["Origem não autorizada.", "L’origine de la requête n’est pas autorisée."],

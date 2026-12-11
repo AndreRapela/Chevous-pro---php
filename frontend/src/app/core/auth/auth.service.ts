@@ -42,13 +42,13 @@ export class AuthService {
   logout(): Observable<void> {
     this.busy.set(true);
     return this.api.post<void>('auth/logout', {}).pipe(
-      tap(() => this.session.end('signedOut')),
+      tap(() => this.session.clear()),
       finalize(() => this.busy.set(false))
     );
   }
 
   logoutAll(): Observable<void> {
-    return this.api.post<void>('auth/logout-all', {}).pipe(tap(() => this.session.end('signedOut')));
+    return this.api.post<void>('auth/logout-all', {}).pipe(tap(() => this.session.clear()));
   }
 
   sessions(): Observable<AuthSessionInfo[]> {

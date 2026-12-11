@@ -254,7 +254,7 @@ assert.match(authController, /DUMMY_PASSWORD_HASH/, 'Falhas de login devem execu
 assert.match(authController, /login-ip:[\s\S]*100, 900/, 'O limite agregado de login por IP não deve bloquear uma rede após poucas tentativas.');
 assert.match(authController, /login-account-ip:[\s\S]*10, 900/, 'Tentativas de login devem ser isoladas por conta e IP.');
 const authService = await text('frontend/src/app/core/auth/auth.service.ts');
-assert.match(authService, /logout\(\): Observable<void>[\s\S]*tap\(\(\) => this\.session\.end\('signedOut'\)\)/, 'A sessão local só deve ser limpa após o servidor confirmar o logout.');
+assert.match(authService, /logout\(\): Observable<void>[\s\S]*tap\(\(\) => this\.session\.clear\(\)\)/, 'A sessão local só deve ser limpa após o servidor confirmar o logout.');
 assert.doesNotMatch(authService, /logout\(\): void[\s\S]*error: \(\) => undefined/, 'Falhas de logout não podem ser ocultadas do usuário.');
 const response = await text('backend/src/Core/Response.php');
 assert.match(response, /Cache-Control: no-store, private/, 'Respostas JSON sem política explícita não devem permanecer em cache.');

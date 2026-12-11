@@ -32,7 +32,7 @@ export class SessionRefreshService {
       map((response) => response.accessToken),
       catchError((error: unknown) => {
         if ((error instanceof HttpErrorResponse || error instanceof ApiClientError) && error.status === 401 && this.session.revision === revision) {
-          this.session.end('expired');
+          this.session.expire();
         }
         return throwError(() => error);
       }),

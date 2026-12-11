@@ -15,13 +15,13 @@ export class SessionStoreService {
   private readonly browser = isPlatformBrowser(this.platformId) ? inject(DOCUMENT).defaultView : null;
   private readonly zone = inject(NgZone);
   private readonly currentUser = signal<User | null>(null);
-  private readonly notice = signal<'expired' | 'signedOut' | null>(null);
+  private readonly notice = signal(false);
   private accessTokenValue: string | null = null;
   private expiresAt = 0;
   private expiryTimer?: number;
   private revisionValue = 0;
   readonly user = this.currentUser.asReadonly();
-  readonly endNotice = this.notice.asReadonly();
+  readonly expiryNotice = this.notice.asReadonly();
 
   constructor() {
     // Remove dados deixados por versões antigas. Tokens nunca devem persistir no
@@ -61,7 +61,7 @@ export class SessionStoreService {
     this.revisionValue++;
     this.accessTokenValue = accessToken;
     this.currentUser.set(user);
-    this.notice.set(null);
+    this.notice.set(false);
     this.expiresAt = Date.parse(sessionExpiresAt ?? '') || 0;
     this.stopExpiryTimer();
     if (this.browser && this.expiresAt) {
@@ -79,12 +79,12 @@ export class SessionStoreService {
     this.currentUser.set(user);
   }
 
-  end(reason: 'expired' | 'signedOut'): void {
+  expire(): void {
     this.clear();
-    this.notice.set(reason);
+    this.notice.set(true);
   }
 
-  dismissNotice(): void { this.notice.set(null); }
+  dismissNotice(): void { this.notice.set(false); }
 
   clear(): void {
     this.revisionValue++;
@@ -96,15 +96,16 @@ export class SessionStoreService {
     this.removeLegacyStorage(this.sessionStorage);
     this.removeLegacyStorage(this.localStorage);
     this.currentUser.set(null);
+    this.notice.set(false);
   }
 
   private readonly checkExpiry = (): void => {
-    if (this.expiresAt && Date.now() >= this.expiresAt) this.zone.run(() => this.end('expired'));
+    if (this.expiresAt && Date.now() >= this.expiresAt) this.zone.run(() => this.expire());
   };
 
   private readonly onStorage = (event: StorageEvent): void => {
     if (event.key === SESSION_HINT_KEY && event.newValue === null && this.accessTokenValue && !this.hasSessionHint) {
-      this.zone.run(() => this.end('expired'));
+      this.zone.run(() => this.expire());
     }
   };
 

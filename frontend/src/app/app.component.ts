@@ -21,10 +21,10 @@ const DEFAULT_SEO: SeoPage = {
   imports: [LocalizedContentDirective, RouterOutlet],
   template: `
     <div class="app-root" cvpLocalizedContent>
-      @if (session.endNotice(); as notice) {
+      @if (session.expiryNotice()) {
         <div class="session-notice">
           <div class="container">
-            <p role="status">{{ notice === 'signedOut' ? 'Você saiu da sua conta.' : 'Sua sessão foi encerrada. Entre novamente para continuar.' }}</p>
+            <p role="status">Sua sessão foi encerrada. Entre novamente para continuar.</p>
             <button class="text-button" type="button" (click)="session.dismissNotice()">Fechar aviso</button>
           </div>
         </div>
@@ -50,7 +50,7 @@ export class AppComponent {
 
   constructor() {
     effect(() => {
-      if (this.session.endNotice() !== 'expired') return;
+      if (!this.session.expiryNotice()) return;
       let route: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
       while (route) {
         if (route.routeConfig?.canActivate?.includes(authGuard)) {
