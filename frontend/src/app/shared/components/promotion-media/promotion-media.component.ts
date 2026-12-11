@@ -13,7 +13,8 @@ import { PromotionMediaFrame } from '../../../core/models';
           <video #mediaVideo [attr.crossorigin]="keyed ? 'anonymous' : null" [attr.src]="videoSource()"
             [attr.poster]="posterUrl() === undefined ? frame().posterUrl : posterUrl()"
             [style.object-fit]="frame().fit" [style.object-position]="position()" [class.keyed-video]="keyReady()"
-            [autoplay]="motionEnabled() && inView()" [muted]="true" playsinline loop preload="none" disablepictureinpicture aria-hidden="true"></video>
+            [autoplay]="motionEnabled() && inView()" [muted]="true" playsinline loop
+            [attr.preload]="inView() ? 'auto' : 'metadata'" disablepictureinpicture aria-hidden="true"></video>
           @if (keyed) {
             <canvas #mediaCanvas [hidden]="!keyReady()" [style.object-fit]="frame().fit" [style.object-position]="position()" aria-hidden="true"></canvas>
           }
@@ -55,6 +56,7 @@ export class PromotionMediaComponent {
   readonly keyFailed = signal(false);
   readonly motionEnabled = signal(false);
   readonly inView = signal(false);
+  private readonly nearView = signal(false);
   private readonly loadedSource = signal<string | null>(null);
   readonly videoSource = computed(() => this.motionEnabled() && this.loadedSource() === this.src() ? this.src() : null);
 
@@ -75,13 +77,23 @@ export class PromotionMediaComponent {
         this.inView.set(true);
         return;
       }
-      const observer = new IntersectionObserver(([entry]) => this.inView.set(!!entry?.isIntersecting));
-      observer.observe(this.host);
-      this.destroyRef.onDestroy(() => observer.disconnect());
+      const playbackObserver = new IntersectionObserver(([entry]) => this.inView.set(!!entry?.isIntersecting));
+      const preloadObserver = new IntersectionObserver(
+        ([entry]) => this.nearView.set(!!entry?.isIntersecting),
+        { rootMargin: '240px 0px' }
+      );
+      playbackObserver.observe(this.host);
+      preloadObserver.observe(this.host);
+      this.destroyRef.onDestroy(() => {
+        playbackObserver.disconnect();
+        preloadObserver.disconnect();
+      });
     });
 
     effect(() => {
-      if (this.mediaType() === 'video' && this.motionEnabled() && this.inView()) this.loadedSource.set(this.src());
+      if (this.mediaType() === 'video' && this.motionEnabled() && (this.inView() || this.nearView())) {
+        this.loadedSource.set(this.src());
+      }
     });
 
     effect(() => {

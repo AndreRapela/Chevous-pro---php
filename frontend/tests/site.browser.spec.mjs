@@ -906,6 +906,42 @@ test('o link de confirmação funciona fora da sessão de cadastro ou login', as
   expect(proof).toEqual([{ token }]);
 });
 
+test('o vídeo da campanha carrega perto da tela e só toca quando aparece', async ({ page }) => {
+  const url = fixtureUrl(60);
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await stubApi(page, {
+    'GET /api/v1/home': {
+      services: [], categories: [], professionals: [],
+      promotions: [{
+        id: 'video', title: 'Fixture video campaign', mediaType: 'video', imageUrl: url,
+        mediaFrame: { layout: 'background', fit: 'cover', size: 100, x: 50, y: 50, posterUrl: '/images/promo-laundry-discount-v1.webp' },
+      }],
+    },
+  });
+  await page.goto(origin);
+  const video = page.locator('.home-discount-banner video');
+  await expect(video).toHaveAttribute('poster', '/images/promo-laundry-discount-v1.webp');
+  const scrollToGap = (gap) => video.evaluate((element, gap) => {
+    window.scrollBy({ top: element.getBoundingClientRect().top - innerHeight - gap, behavior: 'instant' });
+  }, gap);
+  expect(await video.evaluate((element) => element.getBoundingClientRect().top - innerHeight)).toBeGreaterThan(240);
+  await expect(video).not.toHaveAttribute('src', /./);
+
+  await scrollToGap(170);
+  await expect(video).toHaveAttribute('src', url);
+  await expect(video).toHaveAttribute('preload', 'metadata');
+  await expect.poll(() => video.evaluate((element) => element.readyState)).toBeGreaterThanOrEqual(1);
+  await expect(video).toHaveJSProperty('paused', true);
+
+  await scrollToGap(-70);
+  await expect(video).toHaveAttribute('preload', 'auto');
+  await expect.poll(() => video.evaluate((element) => element.currentTime)).toBeGreaterThan(0);
+  await expect(video).toHaveJSProperty('paused', false);
+
+  await scrollToGap(170);
+  await expect(video).toHaveJSProperty('paused', true);
+});
+
 test('a home mantém cada campanha por um minuto e alterna vídeo e imagem', async ({ page }) => {
   const campaign = { active: true, backgroundColor: '#096653', textColor: '#ffffff', ctaUrl: '/produtos', ctaLabel: 'Store' };
   await stubApi(page, {
