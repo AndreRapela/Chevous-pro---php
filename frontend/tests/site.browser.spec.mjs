@@ -805,6 +805,30 @@ test('sair da conta mostra a confirmação e limpa a sessão', async ({ page }) 
   expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
 });
 
+test('o menu móvel da home permite sair da conta e voltar às opções de visitante', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  let signOuts = 0;
+  await stubApi(page, {
+    'POST /api/v1/auth/refresh': { ...adminSession, user: { ...adminSession.user, role: 'customer' } },
+    'POST /api/v1/auth/logout': () => { signOuts++; return {}; },
+    'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
+  });
+  await page.goto(origin);
+  const openMenu = page.locator('button[aria-controls="mobile-menu"]');
+  const drawer = page.locator('#mobile-menu');
+  await openMenu.click();
+  await expect(drawer.getByRole('link', { name: 'My dashboard' })).toBeVisible();
+  await drawer.getByRole('button', { name: 'Sign out' }).click();
+  await expect(drawer).not.toBeVisible();
+  await expect(page.locator('.session-notice [role=status]')).toHaveText('You have signed out.');
+  expect(signOuts).toBe(1);
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
+  await openMenu.click();
+  await expect(drawer.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+});
+
 test('erros de login da API são exibidos no idioma do formulário', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cvp.language', 'fr'));
   await page.route('**/api/v1/auth/login', route => route.fulfill({

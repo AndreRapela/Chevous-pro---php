@@ -47,6 +47,8 @@ import { PortalIcon, PortalNavIconComponent } from './portal-nav-icon.component'
         <div class="mobile-drawer-account">
           @if (auth.user(); as user) {
             <a class="btn btn-primary" [routerLink]="auth.homeFor(user)" (click)="menuPanel.close()">Meu painel</a>
+            <button class="btn btn-secondary" type="button" [disabled]="auth.busy()" (click)="logout(menuPanel)">Sair</button>
+            @if (logoutError(); as error) { <small class="field-error" role="alert">{{ error }}</small> }
           } @else {
             <a class="btn btn-primary" routerLink="/cadastro" (click)="menuPanel.close()">Criar conta</a>
             <a class="btn btn-secondary" routerLink="/entrar" (click)="menuPanel.close()">Entrar</a>
@@ -109,6 +111,7 @@ import { PortalIcon, PortalNavIconComponent } from './portal-nav-icon.component'
 export class PublicShellComponent {
   readonly auth = inject(AuthService);
   readonly menuOpen = signal(false);
+  protected readonly logoutError = signal('');
   readonly mobileLinks: ReadonlyArray<{ path: string; label: string; icon: PortalIcon }> = [
     { path: '/', label: 'Início', icon: 'home' },
     { path: '/servicos', label: 'Serviços', icon: 'catalog' },
@@ -123,8 +126,18 @@ export class PublicShellComponent {
   private readonly menuButton = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
 
   openMenu(panel: HTMLDialogElement): void {
+    this.logoutError.set('');
     panel.showModal();
     this.menuOpen.set(true);
+  }
+
+  protected logout(panel: HTMLDialogElement): void {
+    if (this.auth.busy()) return;
+    this.logoutError.set('');
+    this.auth.logout().subscribe({
+      next: () => panel.close(),
+      error: (failure: Error) => this.logoutError.set(failure.message || 'Não foi possível encerrar sua sessão. Tente novamente.')
+    });
   }
 
   closeFromBackdrop(event: PointerEvent, panel: HTMLDialogElement): void {
