@@ -60,10 +60,7 @@ import { environment } from '../../../../../environments/environment';
           <a class="btn btn-secondary" [href]="path + '?perfil=admin'">Admin</a>
         </div>
       }
-      <div class="login-registration">
-        <p>Ainda não tem conta?</p>
-        <a class="btn btn-primary btn-block" routerLink="/cadastro">Crie sua conta</a>
-      </div>
+      <p class="auth-switch">Ainda não tem conta? <a routerLink="/cadastro">Crie sua conta</a></p>
     </cvp-auth-shell>
   `,
   styles: `
@@ -73,8 +70,6 @@ import { environment } from '../../../../../environments/environment';
     .password-recovery-link:hover { text-decoration: underline; }
     .demo-role-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
     .demo-role-shortcuts .btn { min-height: 2.75rem; padding: .4rem .25rem; font-size: .82rem; text-align: center; overflow-wrap: anywhere; }
-    .login-registration { display: grid; gap: .5rem; margin-top: 1rem; text-align: center; }
-    .login-registration p { margin: 0; font-size: .875rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
