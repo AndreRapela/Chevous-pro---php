@@ -34,15 +34,14 @@ import { environment } from '../../../../../environments/environment';
           @if (invalid('email')) { <small class="field-error">Informe um e-mail válido.</small> }
         </label>
         <div class="login-password">
-          <div class="label-row">
-            <label for="login-password">Senha</label>
-            <a routerLink="/recuperar-senha" [state]="{ recoveryEmail: form.controls.email.value.trim() }" (mousedown)="$event.preventDefault()">Esqueci minha senha</a>
-          </div>
+          <label for="login-password">Senha</label>
           <div class="password-input">
             <input id="login-password" [type]="passwordVisible() ? 'text' : 'password'" formControlName="password" autocomplete="current-password" [attr.aria-invalid]="invalid('password')">
             <cvp-password-visibility-button fieldId="login-password" [visible]="passwordVisible()" (toggled)="togglePasswordVisibility()" />
           </div>
           @if (invalid('password')) { <small class="field-error">A senha é obrigatória.</small> }
+          <a class="password-recovery-link" routerLink="/recuperar-senha" [state]="{ recoveryEmail: form.controls.email.value.trim() }"
+            (mousedown)="$event.preventDefault()">Esqueci minha senha</a>
         </div>
         <button class="btn btn-primary btn-block" type="submit" [disabled]="auth.busy()">{{ auth.busy() ? 'Entrando...' : 'Entrar' }}</button>
       </form>
@@ -66,6 +65,9 @@ import { environment } from '../../../../../environments/environment';
   `,
   styles: `
     .login-password { display: grid; gap: .45rem; }
+    .login-password .password-input input { padding-inline-end: 3.25rem; }
+    .password-recovery-link { justify-self: end; color: var(--brand-700); font-size: .875rem; font-weight: 750; }
+    .password-recovery-link:hover { text-decoration: underline; }
     .demo-role-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
     .demo-role-shortcuts .btn { min-height: 2.75rem; padding: .4rem .25rem; font-size: .82rem; text-align: center; overflow-wrap: anywhere; }
   `,

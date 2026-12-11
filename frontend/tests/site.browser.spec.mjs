@@ -692,6 +692,15 @@ test('o olho alterna a visibilidade da senha sem apagar o valor ou enviar o form
       await expect(input).toHaveValue('Fixture!8pass');
       await expect(page).toHaveURL(`${origin}${path}`);
     }
+    if (path === '/entrar') {
+      const recovery = page.getByRole('link', { name: 'Forgot my password' });
+      const field = await page.locator('#login-password').boundingBox();
+      expect((await recovery.boundingBox()).y).toBeGreaterThanOrEqual(field.y + field.height);
+      await page.getByLabel('Email', { exact: true }).fill('customer@example.invalid');
+      await recovery.click();
+      await expect(page).toHaveURL(`${origin}/recuperar-senha`);
+      await expect(page.getByLabel('Email', { exact: true })).toHaveValue('customer@example.invalid');
+    }
   }
 });
 
