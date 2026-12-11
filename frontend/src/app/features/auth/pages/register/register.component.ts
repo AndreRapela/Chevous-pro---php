@@ -87,7 +87,7 @@ type RegisterField = keyof RegisterComponent['form']['controls'];
         </div>
         <label class="check-row"><input name="terms" type="checkbox" formControlName="terms" [attr.aria-invalid]="invalid('terms')" [attr.aria-describedby]="invalid('terms') ? 'register-terms-error' : null"><span>Li e aceito os <a routerLink="/termos">Termos</a> e o <a routerLink="/privacidade">Aviso de privacidade</a>.</span></label>
         @if (invalid('terms')) { <small id="register-terms-error" class="field-error" role="alert">Aceite os termos e o aviso de privacidade para criar a conta.</small> }
-        <button class="btn btn-primary btn-block" type="submit" [disabled]="auth.busy()">{{ auth.busy() ? 'Criando conta...' : 'Criar minha conta' }}</button>
+        <button class="btn btn-primary btn-block" type="submit" [disabled]="auth.busy() || !form.valid">{{ auth.busy() ? 'Criando conta...' : 'Criar minha conta' }}</button>
       </form>
       <p class="auth-switch">Já tem conta? <a routerLink="/entrar">Entrar</a></p>
       <button class="text-button switch-mode" type="button" (click)="toggleMode()">{{ professionalMode() ? 'Quero contratar serviços' : 'Quero prestar serviços' }}</button>
@@ -157,7 +157,7 @@ export class RegisterComponent implements OnInit {
   readonly phoneCountryName = computed(() => this.countries().find((option) => option.country === this.phoneCountry())?.name
     ?? this.localization.translate('País do telefone'));
   readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.minLength(3)]],
+    name: ['', [Validators.required, Validators.minLength(3), Validators.pattern(/\S/)]],
     email: ['', [Validators.required, Validators.email]],
     phone: [phoneWithCountry('', DEFAULT_PHONE_COUNTRY), [
       Validators.required,
