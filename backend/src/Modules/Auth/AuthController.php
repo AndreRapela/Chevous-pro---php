@@ -6,6 +6,7 @@ namespace ChezVoust\Modules\Auth;
 
 use ChezVoust\Core\ApiException;
 use ChezVoust\Core\Audit;
+use ChezVoust\Core\Auth;
 use ChezVoust\Core\Controller;
 use ChezVoust\Core\Jwt;
 use ChezVoust\Core\RateLimiter;
@@ -116,7 +117,7 @@ final class AuthController extends Controller
         }
 
         $response = [
-            'user' => ['id' => $userPublicId, 'name' => trim((string) $data['name']), 'email' => $email, 'role' => $role],
+            'user' => ['id' => $userPublicId, 'name' => trim((string) $data['name']), 'email' => $email, 'role' => $role, 'emailVerified' => false],
             'message' => 'Conta criada. Verifique seu e-mail para concluir o cadastro.',
         ];
         if ($this->config['env'] === 'local' && $this->config['debug'] && $this->config['mail']['driver'] === 'log') {
@@ -154,6 +155,7 @@ final class AuthController extends Controller
         if ($user['status'] !== 'active') {
             throw new ApiException(403, 'ACCOUNT_UNAVAILABLE', 'Esta conta está suspensa ou indisponível.');
         }
+        Auth::assertVerifiedEmail($user['email_verified_at'] !== null);
 
         if (password_needs_rehash($user['password_hash'], defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT)) {
             $rehash = $this->db->prepare('UPDATE users SET password_hash = :hash, updated_at = UTC_TIMESTAMP() WHERE id = :id');
@@ -218,6 +220,10 @@ final class AuthController extends Controller
                 }
                 $this->db->commit();
                 throw new ApiException(401, 'INVALID_REFRESH_TOKEN', 'O token de renovação não é válido.');
+            }
+            if ($user['email_verified_at'] === null) {
+                $this->clearRefreshCookie();
+                throw new ApiException(401, 'SESSION_EXPIRED', 'Sua sessão não está mais ativa.');
             }
 
             $expiresAt = (int) $user['session_expires_at'];
@@ -599,6 +605,8 @@ final class AuthController extends Controller
                 throw $invalid;
             }
             $this->db->prepare('UPDATE email_verification_tokens SET used_at = UTC_TIMESTAMP() WHERE user_id = :id AND used_at IS NULL')
+                ->execute(['id' => $token['user_id']]);
+            $this->db->prepare('UPDATE auth_sessions SET revoked_at = UTC_TIMESTAMP() WHERE user_id = :id AND revoked_at IS NULL')
                 ->execute(['id' => $token['user_id']]);
             $this->notify(
                 (int) $token['user_id'],

@@ -50,8 +50,6 @@ abstract class Controller
 
     protected function requireVerifiedEmail(?array $auth): void
     {
-        if (!$auth || empty($auth['emailVerified'])) {
-            throw new ApiException(403, 'EMAIL_VERIFICATION_REQUIRED', 'Confirme seu e-mail para realizar esta ação.');
-        }
+        Auth::assertVerifiedEmail(!empty($auth['emailVerified']));
     }
 }

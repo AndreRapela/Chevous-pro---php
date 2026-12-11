@@ -114,10 +114,13 @@ export class LoginComponent {
     if (this.form.invalid) return;
     this.error.set('');
     const { email, password } = this.form.getRawValue();
-    this.auth.login({ email: email.trim().toLocaleLowerCase('pt-BR'), password }).subscribe({
+    const address = email.trim().toLocaleLowerCase('pt-BR');
+    const verify = (verificationEmail: string) =>
+      void this.router.navigate(['/verificar-email'], { state: { verificationEmail } });
+    this.auth.login({ email: address, password }).subscribe({
       next: (user) => {
-        if (user.emailVerified === false) {
-          void this.router.navigateByUrl('/verificar-email');
+        if (user.emailVerified !== true) {
+          verify(user.email);
           return;
         }
         const requested = this.route.snapshot.queryParamMap.get('returnUrl');
@@ -125,7 +128,13 @@ export class LoginComponent {
         const target = requested?.startsWith('/') && !requested.startsWith('//') ? requested : landingPage;
         void this.router.navigateByUrl(target);
       },
-      error: (failure: ApiClientError) => this.error.set(failure.message)
+      error: (failure: ApiClientError) => {
+        if (failure.code === 'EMAIL_VERIFICATION_REQUIRED') {
+          verify(address);
+          return;
+        }
+        this.error.set(failure.message);
+      }
     });
   }
 

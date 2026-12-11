@@ -11,7 +11,7 @@ const pageShell = resolve(build, 'index.csr.html');
 const fixtureUrl = (length) => `/fixtures/campaign-${length}.webm`;
 const fixtureFile = (length) => resolve(fixtures, `campaign-${length}.webm`);
 const adminSession = {
-  user: { id: 'fixture-admin', email: 'admin@example.invalid', name: 'Fixture Admin', role: 'admin' },
+  user: { id: 'fixture-admin', email: 'admin@example.invalid', name: 'Fixture Admin', role: 'admin', emailVerified: true },
   accessToken: 'browser-fixture',
 };
 let server;
@@ -881,19 +881,25 @@ for (const [hasSession, description] of [
   });
 }
 
-test('a confirmação direta leva ao login e usa a conta pendente da sessão', async ({ page }) => {
+test('o login de cliente pendente leva à confirmação sem abrir uma sessão', async ({ page }) => {
   const user = { id: 'pending-customer', name: 'Pending Customer', email: 'pending@example.invalid', role: 'customer', emailVerified: false };
-  const session = { user, accessToken: 'verification-fixture', tokenType: 'Bearer', expiresIn: 900 };
+  const session = { ...adminSession, user: { ...user, emailVerified: true } };
+  let verified = false;
   const proof = [];
   await stubApi(page, {
     'POST /api/v1/auth/login': session,
     'POST /api/v1/auth/refresh': session,
     'POST /api/v1/auth/email/verify': (request) => {
       proof.push(request.postDataJSON());
+      verified = true;
       return {};
     },
-    'GET /api/v1/me': { ...user, emailVerified: true },
+    'GET /api/v1/home': { services: [], categories: [], professionals: [], promotions: [] },
   });
+  await page.route('**/api/v1/auth/login', route => verified ? route.fallback() : route.fulfill({
+    status: 403,
+    json: { error: { code: 'EMAIL_VERIFICATION_REQUIRED', message: 'Confirme seu e-mail para realizar esta ação.' } },
+  }));
   await page.goto(`${origin}/verificar-email`);
   await expect(page).toHaveURL(`${origin}/entrar`);
   const login = page.locator('cvp-login form');
@@ -901,6 +907,7 @@ test('a confirmação direta leva ao login e usa a conta pendente da sessão', a
   await login.locator('input[type=password]').fill('Fixture!8pass');
   await login.locator('button[type=submit]').click();
   await expect(page).toHaveURL(`${origin}/verificar-email`);
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
   await page.reload();
 
   const confirmation = page.locator('cvp-verify-email');
@@ -908,8 +915,24 @@ test('a confirmação direta leva ao login e usa a conta pendente da sessão', a
   await expect(confirmation.locator('input')).toHaveCount(1);
   await confirmation.getByRole('textbox', { name: 'Confirmation code' }).fill('735001');
   await confirmation.getByRole('button', { name: 'Confirm code' }).click();
-  await expect(confirmation.getByRole('link', { name: 'Open my account' })).toHaveAttribute('href', '/conta');
+  await expect(confirmation.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBeNull();
   expect(proof).toEqual([{ email: user.email, code: '735001' }]);
+  await confirmation.getByRole('link', { name: 'Sign in', exact: true }).click();
+  await login.locator('input[type=email]').fill(user.email);
+  await login.locator('input[type=password]').fill('Fixture!8pass');
+  await login.locator('button[type=submit]').click();
+  await expect(page).toHaveURL(`${origin}/`);
+  expect(await page.evaluate(() => localStorage.getItem('cvp_has_session'))).toBe('1');
+});
+
+test('a área do cliente exige confirmação mesmo quando há uma sessão anterior', async ({ page }) => {
+  const user = { id: 'pending-customer', name: 'Pending Customer', email: 'pending@example.invalid', role: 'customer', emailVerified: false };
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
+  await stubApi(page, { 'POST /api/v1/auth/refresh': { ...adminSession, user } });
+  await page.goto(`${origin}/conta`);
+  await expect(page).toHaveURL(`${origin}/verificar-email`);
+  await expect(page.locator('.verification-address')).toHaveText(user.email);
 });
 
 test('o link de confirmação funciona fora da sessão de cadastro ou login', async ({ page }) => {

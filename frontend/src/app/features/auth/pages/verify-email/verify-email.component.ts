@@ -16,7 +16,6 @@ interface VerificationPreview {
 
 interface VerificationState {
   verificationEmail?: unknown;
-  verificationSource?: unknown;
 }
 
 @Component({
@@ -151,26 +150,26 @@ export class VerifyEmailComponent implements OnInit {
   private readonly location = inject(Location);
   private readonly destroyRef = inject(DestroyRef);
   private readonly preview = environment.production ? undefined : this.router.currentNavigation()?.extras.info as VerificationPreview | undefined;
-  private readonly flow = signal(this.verificationContext());
+  private readonly verificationEmail = signal(this.readVerificationEmail());
   readonly emailChange = signal(this.route.snapshot.queryParamMap.get('alteracao') === '1');
   readonly signedIn = this.auth.authenticated;
-  private readonly otherRegistration = computed(() => {
+  private readonly otherAccount = computed(() => {
     const user = this.auth.user();
-    const flow = this.flow();
-    return !this.emailChange() && !!user && flow.registration && user.email !== flow.email;
+    const email = this.verificationEmail();
+    return !this.emailChange() && !!user && !!email && user.email !== email;
   });
   readonly knownEmail = computed(() => {
-    const { email } = this.flow();
+    const email = this.verificationEmail();
     if (this.emailChange()) return this.signedIn() ? email : '';
-    if (this.otherRegistration()) return email;
+    if (this.otherAccount()) return email;
     const user = this.auth.user();
-    if (user) return user.emailVerified === false ? user.email : '';
+    if (user) return user.emailVerified !== true ? user.email : '';
     return email;
   });
   readonly canEnterCode = computed(() => this.emailChange() ? this.signedIn() : !!this.knownEmail());
   readonly accountPath = computed(() => {
     const user = this.auth.user();
-    return this.signedIn() && !this.otherRegistration() && user?.emailVerified === true ? this.auth.homeFor(user) : null;
+    return this.signedIn() && !this.otherAccount() ? this.auth.homeFor(user) : null;
   });
   readonly profilePath = computed(() => {
     const user = this.auth.user();
@@ -198,7 +197,7 @@ export class VerifyEmailComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe(({ token, change }) => {
       this.emailChange.set(change);
-      this.flow.set(this.verificationContext());
+      this.verificationEmail.set(this.readVerificationEmail());
       if (token) {
         this.confirm(change ? this.auth.confirmEmailChange({ token }) : this.auth.verifyEmail(token), true);
       } else if (!change && !this.canEnterCode() && !this.verified()) {
@@ -236,7 +235,7 @@ export class VerifyEmailComponent implements OnInit {
       next: (challenge) => {
         this.resent.set(true);
         if (challenge) {
-          this.flow.update((flow) => ({ ...flow, email: challenge.email }));
+          this.verificationEmail.set(challenge.email);
           this.previewCode.set(environment.production ? undefined : challenge.debugVerificationCode);
           this.previewToken.set(environment.production ? undefined : challenge.debugVerificationToken);
         } else {
@@ -255,7 +254,7 @@ export class VerifyEmailComponent implements OnInit {
     this.error.set('');
     this.resent.set(false);
     request.pipe(
-      switchMap(() => this.signedIn() && !this.otherRegistration()
+      switchMap(() => this.signedIn() && !this.otherAccount()
         ? this.auth.refreshProfile().pipe(catchError(() => of(null)))
         : of(null)),
       takeUntilDestroyed(this.destroyRef),
@@ -269,12 +268,11 @@ export class VerifyEmailComponent implements OnInit {
     });
   }
 
-  private verificationContext(): { email: string; registration: boolean } {
+  private readVerificationEmail(): string {
     const navigationState = this.router.currentNavigation()?.extras.state as VerificationState | undefined;
     const historyState = this.location.getState() as VerificationState | null;
     const state = navigationState?.verificationEmail ? navigationState : historyState;
     const address = state?.verificationEmail;
-    const email = typeof address === 'string' ? address.trim() : '';
-    return { email, registration: !!email && state?.verificationSource === 'registration' };
+    return typeof address === 'string' ? address.trim() : '';
   }
 }

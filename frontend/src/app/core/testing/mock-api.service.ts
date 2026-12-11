@@ -359,7 +359,7 @@ export class MockApiService {
     ];
     return Object.fromEntries(users.map((user) => {
       const email = this.mockEmails.get(user.id) ?? user.email;
-      return [email, { ...user, email }];
+      return [email, { ...user, email, emailVerified: true }];
     }));
   }
 

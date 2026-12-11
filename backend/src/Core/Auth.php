@@ -48,10 +48,19 @@ final class Auth
             throw new ApiException(401, 'SESSION_EXPIRED', 'Sua sessão não está mais ativa.');
         }
 
+        self::assertVerifiedEmail(!empty($user['emailVerified']));
+
         if ($roles !== [] && !in_array($user['role'], $roles, true)) {
             throw new ApiException(403, 'FORBIDDEN', 'Você não possui permissão para esta ação.');
         }
 
         return $user;
+    }
+
+    public static function assertVerifiedEmail(bool $verified): void
+    {
+        if (!$verified) {
+            throw new ApiException(403, 'EMAIL_VERIFICATION_REQUIRED', 'Confirme seu e-mail para realizar esta ação.');
+        }
     }
 }

@@ -5,9 +5,10 @@ import { UserRole } from '../models';
 
 export const authGuard: CanActivateFn = (_route, state) => {
   const auth = inject(AuthService);
-  return auth.authenticated()
-    ? true
-    : inject(Router).createUrlTree(['/entrar'], { queryParams: { returnUrl: state.url } });
+  const router = inject(Router);
+  if (auth.authenticated()) return true;
+  if (auth.user()) return router.createUrlTree(['/verificar-email']);
+  return router.createUrlTree(['/entrar'], { queryParams: { returnUrl: state.url } });
 };
 
 export function roleGuard(...roles: UserRole[]): CanActivateFn {

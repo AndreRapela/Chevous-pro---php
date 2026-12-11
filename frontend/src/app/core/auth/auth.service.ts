@@ -16,14 +16,17 @@ export class AuthService {
   private readonly session = inject(SessionStoreService);
   private readonly localization = inject(LocalizationService);
   readonly user = this.session.user;
-  readonly authenticated = computed(() => !!this.session.user() && !!this.session.accessToken);
+  readonly authenticated = computed(() => this.session.user()?.emailVerified === true && !!this.session.accessToken);
   readonly busy = signal(false);
 
   login(payload: LoginPayload): Observable<User> {
     this.busy.set(true);
     return this.api.post<AuthSession>('auth/login', payload).pipe(
-      tap((session) => this.setSession(session)),
-      map(() => this.session.user() as User),
+      map((session) => {
+        const user = this.normalizeUser(session.user);
+        if (user.emailVerified === true) this.session.save(user, session.accessToken, session.sessionExpiresAt);
+        return user;
+      }),
       finalize(() => this.busy.set(false))
     );
   }
@@ -127,11 +130,6 @@ export class AuthService {
   }
 
   accessToken(): string | null { return this.session.accessToken; }
-
-  private setSession(session: AuthSession): void {
-    const user = this.normalizeUser(session.user);
-    this.session.save(user, session.accessToken, session.sessionExpiresAt);
-  }
 
   private normalizeUser(raw: User): User {
     const candidate = String(raw.role) === 'professional' ? 'provider' : raw.role;
