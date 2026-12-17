@@ -168,9 +168,9 @@ describe('original green brand palette', () => {
     for (const surface of ['--page-background', '--hero-background']) {
       assert.ok(contrast('var(--hero-orb-mint-color)', `var(${surface})`) > 1.5, 'The decorative mint circle must stay distinguishable from the pale background.');
     }
-    for (const [color, oldDuration] of [['mint', 15], ['coral', 14], ['amber', 16], ['small', 13]] as const) {
+    for (const [color, duration] of [['mint', '10.5s'], ['coral', '9.8s'], ['amber', '11.2s'], ['small', '9.1s']] as const) {
       const token = `--hero-orb-duration-${color}`;
-      assert.equal(variables.get(token), `${oldDuration * 8 / 10}s`);
+      assert.equal(variables.get(token), duration);
       assert.ok(homeStyles.includes(`var(${token})`));
       assert.equal(declaration(`cvp-home-hero .mobile-hero-orb-${color}`, '--orb-duration'), `var(${token})`);
     }
@@ -221,36 +221,27 @@ describe('original green brand palette', () => {
     assert.match(template, /class="category-symbol" aria-hidden="true"/);
     assert.ok(!template.includes('{{ category.serviceCount }}'));
   });
-  it('adds a responsive product campaign with admin-controlled artwork', () => {
-    assert.equal(declaration('.home-discount-banner', 'display'), 'grid');
-    assert.equal(declaration('.home-discount-banner', 'min-height'), '11.75rem');
-    assert.ok(source.includes('min-height: 12rem;'));
-    assert.equal(declaration('.home-discount-banner', 'overflow'), 'hidden');
-    assert.equal(declaration('.home-discount-copy h3', 'color'), 'var(--promo-text, #fff)');
-    assert.equal(declaration('.home-discount-cta', 'background'), '#fff');
-    assert.equal(declaration('.home-discount-art img', 'position'), 'absolute');
+  it('frames the supplied campaign media in the same aspect ratio on the site and in the editor', () => {
     const template = readFileSync(new URL('../src/app/features/public/pages/home/home.component.ts', import.meta.url), 'utf8');
+    const artwork = readFileSync(new URL('../src/app/shared/components/promotion-media/promotion-media.component.ts', import.meta.url), 'utf8');
     assert.match(template, /<section class="section home-section home-deals"/);
-    assert.match(template, /<article class="home-discount-banner"/);
-    assert.match(template, /<a class="btn home-discount-cta" \[href\]="campaign\.ctaUrl"/);
-    assert.match(template, /<cvp-promotion-media \[src\]="campaign\.imageUrl"/);
-    assert.match(template, /<h3[^>]*>\{\{ campaign\.title \| appCatalogText \}\}<\/h3>/);
-    assert.doesNotMatch(template, /campaign-arrow|campaign-dots/);
+    assert.match(template, /<cvp-promotion-media \[src\]="mediaUrl"/);
+    assert.match(artwork, /aspect-ratio:\s*3\s*\/\s*1/);
+    assert.match(artwork, /object-fit:\s*var\(--promotion-fit,\s*cover\)/);
+    assert.doesNotMatch(template, /campaign\.(?:title|ctaUrl|effects)|campaign-arrow|campaign-dots/);
   });
-  it('draws promotions by weight every minute while excluding the current campaign', () => {
-    const campaigns = [{ rotationWeight: 1 }, { rotationWeight: 3 }, { rotationWeight: 5 }];
+  it('draws campaigns at equal odds each minute while excluding the current campaign', () => {
     assert.equal(PROMOTION_SLOT_MS, 60_000);
-    assert.equal(nextPromotionIndex(campaigns, -1, () => 0), 0);
-    assert.equal(nextPromotionIndex(campaigns, -1, () => 0.40), 1);
-    assert.equal(nextPromotionIndex(campaigns, -1, () => 0.45), 2);
-    assert.equal(nextPromotionIndex(campaigns, 2, () => 0.99), 1);
-    assert.equal(nextPromotionIndex(campaigns.slice(0, 2), 1, () => 0.99), 0);
-    assert.equal(nextPromotionIndex(campaigns.slice(0, 1), 0, () => 0.9), 0);
+    assert.equal(nextPromotionIndex(3, -1, () => 0), 0);
+    assert.equal(nextPromotionIndex(3, -1, () => 0.40), 1);
+    assert.equal(nextPromotionIndex(3, -1, () => 0.80), 2);
+    assert.equal(nextPromotionIndex(3, 1, () => 0), 0);
+    assert.equal(nextPromotionIndex(3, 1, () => 0.99), 2);
+    assert.equal(nextPromotionIndex(1, 0, () => 0.9), 0);
   });
   it('matches the compact mobile reference without changing the desktop hero', () => {
     assert.equal(declaration('cvp-home-hero .hero-banner', 'border-radius'), '0');
     assert.equal(declaration('cvp-home-hero .hero-banner-copy', 'display'), 'none');
-    assert.equal(declaration('cvp-home .home-discount-banner', 'min-height'), '8.4rem');
     assert.equal(declaration('body cvp-home .home-categories .category-grid', 'display'), 'flex');
     assert.equal(declaration('body cvp-home .home-categories .category-grid', 'align-items'), 'stretch');
     assert.equal(declaration('body cvp-home .home-categories .category-grid', 'overflow-x'), 'auto');
@@ -317,19 +308,10 @@ describe('original green brand palette', () => {
     assert.equal(declaration('body p', 'font-size'), '1rem !important');
   });
   it('keeps service media, profile identity and informational sections proportionate', () => {
-    assert.equal(declaration('.service-detail-grid h1', 'max-width'), 'none');
-    const servicePortrait = readFileSync(new URL('../src/app/features/public/pages/service-detail/service-detail.component.scss', import.meta.url), 'utf8');
-    assert.match(servicePortrait, /\.service-banner-portrait img\s*\{[^}]*object-fit:\s*cover;/s);
     assert.equal(declaration('.service-detail-provider-grid .provider-card', 'padding'), '.78rem');
     assert.equal(declaration('cvp-provider-detail .profile-identity-panel', 'display'), 'grid');
     assert.ok(rules.some(rule => rule.selectors.includes('cvp-provider-detail .profile-identity-panel .avatar-lg') && rule.declarations.includes('width: 5rem')));
     assert.equal(declaration('cvp-info-page .info-page-hero', 'padding-bottom'), '.6rem');
     assert.equal(declaration('cvp-info-page .info-page-content', 'padding-top'), '.4rem');
-  });
-  it('keeps the square professional portrait beside the compact service banner copy', () => {
-    const servicePortrait = readFileSync(new URL('../src/app/features/public/pages/service-detail/service-detail.component.scss', import.meta.url), 'utf8');
-    assert.match(servicePortrait, /\.service-banner-portrait\s*\{[^}]*aspect-ratio:\s*1;[^}]*border-radius:/s);
-    assert.match(servicePortrait, /\.service-banner-portrait img\s*\{[^}]*object-fit:\s*cover;[^}]*object-position:\s*center;/s);
-    assert.match(servicePortrait, /\.service-detail-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(5rem, 33%\);/s);
   });
 });

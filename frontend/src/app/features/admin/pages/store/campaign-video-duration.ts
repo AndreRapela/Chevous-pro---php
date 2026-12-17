@@ -12,17 +12,13 @@ export function validateVideoDuration(seconds: number): number {
 export async function campaignVideoDuration(source: File | string): Promise<number> {
   if (typeof source === 'string') return validateVideoDuration(await onlineDuration(source));
 
-  const { BlobSource, Input, MP4, WEBM } = await import('mediabunny');
-  const input = new Input({ formats: [MP4, WEBM], source: new BlobSource(source) });
+  const url = URL.createObjectURL(source);
   try {
-    if (!await input.getPrimaryVideoTrack().catch(() => null)) throw new Error(UNKNOWN_DURATION);
-    const seconds = await input.computeDuration().catch(() => NaN);
-    return validateVideoDuration(seconds);
+    return validateVideoDuration(await onlineDuration(url));
   } finally {
-    input.dispose();
+    URL.revokeObjectURL(url);
   }
 }
-
 async function onlineDuration(source: string): Promise<number> {
   const url = new URL(source, document.baseURI);
   if (url.protocol !== 'https:' && url.origin !== window.location.origin) throw new Error(UNKNOWN_DURATION);

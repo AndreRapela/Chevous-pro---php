@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { BOOKING_TIMEZONE, agendaOffset } from '../../shared/utils/booking-time.util';
 import { Observable, defer, of, throwError } from 'rxjs';
 import { MOCK_BOOKINGS, MOCK_CATEGORIES, MOCK_PROVIDERS, MOCK_SERVICES } from './mock-data';
-import { MAX_PROMOTION_VIDEOS, PROMOTION_SLOT_MS, rotationWeight } from '../../shared/utils/promotion-rotation.util';
+import { MAX_PROMOTION_VIDEOS, PROMOTION_SLOT_MS } from '../../shared/utils/promotion-rotation.util';
 import { ApiClientError, ApiEnvelope, AppNotification, AuthSession, AvailabilityException, Booking, BookingDraft, BookingQuote, ChatMessage, Conversation, Product, ProfessionalComment, ProfessionalCourse, ProfessionalExperience, Promotion, ProviderService, Service, User, UserRole } from '../models';
 import { cleanServiceName, serviceNameExists } from '../../shared/utils/service-name.util';
 
@@ -14,7 +14,7 @@ interface Credentials { email?: string; password?: string; name?: string; phone?
 @Injectable({ providedIn: 'root' })
 export class MockApiService {
   private servicesState: Service[] = [...MOCK_SERVICES];
-  private promotionsState: Promotion[] = [{ id: 'promotion-store', title: 'Produtos para cuidar melhor da sua casa', subtitle: 'Seleção de utilidades e equipamentos para facilitar sua rotina.', ctaLabel: 'Conhecer a loja', ctaUrl: '/produtos', imageUrl: '/images/promo-laundry-discount-v1.webp', badgeText: 'Novidades na loja', termsText: 'Preços e disponibilidade podem mudar sem aviso prévio.', backgroundColor: '#096653', textColor: '#FFFFFF', active: true, sortOrder: 10 }];
+  private promotionsState: Promotion[] = [{ id: 'promotion-store', imageUrl: '/images/promo-laundry-discount-v1.webp', mediaType: 'image', active: true, sortOrder: 10 }];
   private productsState: Product[] = [
     { id: 'product-laundry', name: 'Kit de lavanderia essencial', slug: 'kit-lavanderia-essencial', shortDescription: 'Itens práticos para organizar a lavanderia e cuidar das roupas no dia a dia.', priceCents: 8990, compareAtPriceCents: 10990, currency: 'BRL', imageUrl: '/images/promo-laundry-discount-v1.webp', badgeText: 'Mais vendido', inventoryCount: 18, featured: true, active: true, sortOrder: 10 },
     { id: 'product-cleaning', name: 'Kit limpeza da casa', slug: 'kit-limpeza-da-casa', shortDescription: 'Uma seleção versátil para a manutenção semanal dos ambientes.', priceCents: 6490, compareAtPriceCents: null, currency: 'BRL', imageUrl: null, badgeText: 'Pronta entrega', inventoryCount: 24, featured: true, active: true, sortOrder: 20 },
@@ -265,22 +265,10 @@ export class MockApiService {
         id: crypto.randomUUID(),
         placement: value.placement ?? 'home',
         serviceId: value.serviceId ?? null,
-        title: value.title ?? 'New campaign',
-        subtitle: value.subtitle ?? '',
-        ctaLabel: value.ctaLabel ?? (value.placement === 'services' ? '' : 'View products'),
-        ctaUrl: value.ctaUrl ?? (value.placement === 'services' ? '' : '/produtos'),
-        imageUrl: value.imageUrl ?? null,
+        imageUrl: value.imageUrl?.trim() || null,
         mediaType: value.mediaType ?? 'image',
-        mediaFrame: value.mediaFrame ?? null,
-        effects: value.effects ?? null,
+        framing: value.framing,
         videoDurationMs: value.videoDurationMs ?? null,
-        rotationWeight: rotationWeight(value.rotationWeight),
-        buttonPlacement: value.buttonPlacement ?? 'banner',
-        secondaryLinks: value.secondaryLinks ?? [],
-        badgeText: value.badgeText ?? '',
-        termsText: value.termsText ?? '',
-        backgroundColor: value.backgroundColor ?? '#096653',
-        textColor: value.textColor ?? '#FFFFFF',
         active: value.active ?? true,
         sortOrder: value.sortOrder ?? 0
       };
@@ -378,6 +366,9 @@ export class MockApiService {
     return { items: items.slice((page - 1) * perPage, page * perPage), meta: { page, perPage, total: items.length, lastPage } };
   }
   private savePromotion(promotion: Promotion, previous?: Promotion) {
+    if (!promotion.imageUrl && (!previous || promotion.active)) {
+      return this.fail('PROMOTION_MEDIA_REQUIRED', 'Adicione a imagem ou o vídeo da campanha.', 422);
+    }
     if (promotion.placement !== 'services') promotion.serviceId = null;
     if (promotion.serviceId && !this.servicesState.some((service) => service.id === promotion.serviceId)) {
       return this.notFound('Serviço não encontrado.');

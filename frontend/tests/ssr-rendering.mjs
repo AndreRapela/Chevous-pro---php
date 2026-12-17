@@ -13,7 +13,7 @@ const api = createServer((request, response) => {
   assert.equal(request.method, 'GET', 'SSR fixtures must never receive a write.');
   const categories = [{ id: 'category-test', slug: 'cleaning', name: 'Cleaning', description: 'Home cleaning.', serviceCount: 0 }];
   const service = { id: 'clean-home', categoryId: 'cleaning', slug: 'limpeza-residencial', name: 'Limpeza residencial', description: 'Limpeza completa adaptada ao tamanho da sua casa.', unit: 'serviço', pricingType: 'fixed', priceFromCents: 12000, durationMinutes: 240 };
-  const promotion = { id: 'offer', active: true, title: 'Ofertas escolhidas para você', ctaLabel: 'Ver produto', ctaUrl: '/produtos' };
+  const promotion = { id: 'offer', active: true, mediaType: 'image', imageUrl: '/images/promo-laundry-discount-v1.webp' };
   const data = {
     '/api/v1/home': { categories, services: [service], promotions: [promotion], professionals: [] },
     '/api/v1/categories': categories,
@@ -85,14 +85,14 @@ try {
   assert.ok(!homeHtml.includes('A melhor solução para o seu lar.'));
   const homeData = JSON.parse(homeHtml.match(/<script[^>]+id="chezvoust-structured-data"[^>]*>([\s\S]*?)<\/script>/)?.[1] ?? 'null');
   assert.equal(homeData.find(item => item['@type'] === 'WebSite').name, 'ChezVoust Pro');
-  assert.match(homeHtml, /class="btn home-discount-cta"[^>]*>View product\b/);
+  assert.match(homeHtml, /<img[^>]*src="\/images\/promo-laundry-discount-v1\.webp"/);
   const french = await request('/', 'cvp.language=fr');
   const frenchHtml = await french.text();
   assert.equal(french.status, 200);
   assert.match(french.headers.get('vary') ?? '', /\bCookie\b/i);
   assert.match(frenchHtml, /<html lang="fr-FR"/);
   assert.match(frenchHtml, /property="og:locale" content="fr_FR"/);
-  assert.match(frenchHtml, /class="btn home-discount-cta"[^>]*>Voir le produit\b/);
+  assert.match(frenchHtml, /<img[^>]*src="\/images\/promo-laundry-discount-v1\.webp"/);
   assert.equal(homeData.find(item => item['@type'] === 'Organization').name, 'ChezVoust Pro');
 
   const catalog = await request('/servicos');
@@ -107,7 +107,7 @@ try {
   assert.equal(detail.status, 200);
   assert.ok(!detailHtml.includes('<cvp-home-hero'), 'Service details must not repeat the Home banner.');
   assert.match(detailHtml, /<h1[^>]*>Professionals for home cleaning<\/h1>/i);
-  assert.doesNotMatch(detailHtml, /<section[^>]*class="service-detail-hero"/, 'The provider list must render without a default service banner.');
+  assert.doesNotMatch(detailHtml, /<section[^>]*class="service-detail-advertisement"/, 'The provider list must render without a default service banner.');
 
   for (const path of ['/profissionais', '/produtos', '/ajuda']) {
     const page = await request(path);

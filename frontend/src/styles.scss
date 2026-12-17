@@ -417,10 +417,6 @@ html:has(.mobile-drawer[open]) { overflow: hidden; }
 .mobile-sticky-action small { color: var(--ink-500); }
 .mobile-sticky-action .btn { min-width: 0; padding-inline: .7rem; }
 .mobile-conversation-error { position: fixed; z-index: 81; right: 1rem; bottom: calc(var(--public-bottom-nav-height) + var(--mobile-sticky-action-height) + .45rem); max-width: calc(100% - 2rem); margin: 0; padding: .45rem .65rem; border-radius: .55rem; background: #fff; box-shadow: var(--shadow-sm); font-size: .82rem; }
-.service-detail-hero { padding: 2.5rem 0; background: var(--page-background); overflow: hidden; }
-.service-detail-grid { display: grid; align-items: center; gap: 1.5rem; }
-.service-detail-grid h1 { max-width: 13ch; margin-bottom: .8rem; font-size: clamp(2.35rem, 4.5vw, 3.8rem); }
-.service-detail-grid p { max-width: 38rem; margin-bottom: 1rem; font-size: 1rem; }
 .hero-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .benefits-grid { display: grid; align-items: start; gap: .85rem; }
 .benefits-grid article { min-height: 10rem; padding: 1.15rem; border: 1px solid var(--ink-100); border-radius: var(--radius-md); }
@@ -1330,7 +1326,6 @@ td > small { color: var(--ink-500); margin-top: .15rem; }
   .booking-aside > strong { font-size: 1.25rem; }
   .booking-aside small { color: var(--ink-500); text-align: center; }
   .mobile-sticky-action { display: none; }
-  .service-detail-grid { grid-template-columns: 1.1fr .9fr; gap: 3rem; }
   .info-grid { grid-template-columns: repeat(2, 1fr); }
   .auth-page { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .auth-brand-panel { min-height: 100svh; display: grid; grid-template-rows: auto minmax(4.5rem, 13vh) auto; align-content: stretch; gap: .45rem; padding: .95rem; }
@@ -2561,10 +2556,6 @@ td > small { color: var(--ink-500); margin-top: .15rem; }
   .portal-page .metric-card strong { font-size: 1.3rem; }
 
   /* Detalhe do serviço é uma decisão objetiva, não um segundo hero gigante. */
-  .service-detail-hero { padding-block: 1.7rem; }
-  .service-detail-grid { gap: 1.6rem; }
-  .service-detail-grid h1 { font-size: clamp(2.25rem, 3.15vw, 2.8rem); }
-  .service-detail-grid p { margin-bottom: .85rem; font-size: .9rem; }
   .benefits-grid article { min-height: 10.5rem; padding: 1.1rem; }
   .benefits-grid h2,
   .info-grid h2 { font-size: 1.05rem; }
@@ -2579,7 +2570,6 @@ td > small { color: var(--ink-500); margin-top: .15rem; }
   .section { padding-block: 2.5rem; }
   .page-hero,
   .profile-hero,
-  .service-detail-hero { padding-block: 2rem; }
   .profile-hero { padding-bottom: 1.5rem; }
   .content-card,
   .portal-card { padding: 1rem; }
@@ -2708,9 +2698,6 @@ cvp-provider-card { display: block; height: 100%; }
   .profile-summary-tags .chip { padding: .32rem .58rem; font-size: .82rem; }
 
   /* A página do serviço preserva destaque, mas deixa de consumir a viewport. */
-  .service-detail-hero { padding-block: 1.25rem; }
-  .service-detail-grid { gap: 1.25rem; }
-  .service-detail-grid h1 { font-size: clamp(2rem, 2.7vw, 2.45rem); }
 
   /* Cards de escolha: compactos, com mesma altura e ação sempre alinhada. */
   .service-grid { gap: .9rem; }
@@ -2786,7 +2773,7 @@ body :is(.eyebrow, .kicker, .optional, .field-hint, .field-error,
   body .desktop-hero-copy p { font-size: 1.05rem !important; }
 
   body :is(.page-hero p, .catalog-hero p, .professionals-hero p,
-    .info-page-hero p, .profile-intro p, .service-detail-grid p,
+    .info-page-hero p, .profile-intro p,
     .portal-page-heading p, .content-card p,
     .benefits-grid p, .info-grid p, .review-list p, .bubble) {
     font-size: 1rem !important;
@@ -3276,7 +3263,6 @@ body .catalog-hero p {
 .admin-table-card .table-wrap { width: 100%; contain: inline-size; }
 
 @media (min-width: 64rem) {
-  .service-detail-grid h1 { font-size: clamp(2rem, 2.7vw, 2.45rem); }
   .booking-main { padding: 1.5rem; }
 }
 
@@ -3304,7 +3290,6 @@ body .catalog-hero p {
   .portal-page-heading { flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
   .portal-page-heading > div { min-width: 0; }
   .portal-page .portal-page-heading h1 { font-size: 1.5rem; }
-  .service-detail-grid h1 { font-size: clamp(2rem, 10vw, 2.35rem); }
   .service-detail-providers .section-heading :is(h1, h2) { font-size: 1.55rem; }
   .wizard-actions .btn { min-width: 0; padding-inline: .8rem; }
 }
@@ -3319,10 +3304,6 @@ body .catalog-hero p {
 /* Service and professional detail polish ---------------------------------
    Keep the media useful as a future portrait slot, preserve natural title
    wrapping, and give profile information a clear sidebar hierarchy. */
-.service-detail-grid h1 {
-  max-width: none;
-  text-wrap: pretty;
-}
 .service-detail-providers .service-detail-provider-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 20.5rem));
   justify-content: center;
@@ -3534,28 +3515,13 @@ body .home-categories .category-card strong {
   .home-categories .category-card { flex: 0 0 6.25rem; min-height: 6.35rem; }
 }
 
-/* A compact promotional strip inspired by retail specials, adapted to the site palette. */
+/* Advertising slot on the home page. */
 .home-deals {
   padding-block: .75rem .85rem;
   background: var(--page-background);
 }
-.home-deals-heading {
-  display: grid;
-  gap: .15rem;
-  margin-bottom: .55rem;
-}
-.home-deals-heading .eyebrow { display: none; }
-.home-deals-heading h2 {
-  margin: 0;
-  font-size: clamp(.82rem, 1.2vw, .95rem);
-  font-weight: 900;
-  letter-spacing: .015em;
-  line-height: 1.2;
-  text-transform: uppercase;
-}
 @media (max-width: 47.99rem) {
   .home-deals { padding-block: .9rem 1.25rem; }
-  .home-deals-heading { margin-bottom: .65rem; }
 }
 
 
@@ -3696,15 +3662,6 @@ body .home-categories .category-card strong {
   cvp-home .home-deals {
     padding: .95rem 0 .55rem;
     background: #fff;
-  }
-  cvp-home .home-deals-heading { margin-bottom: .55rem; }
-  cvp-home .home-deals-heading .eyebrow { display: none; }
-  cvp-home .home-deals-heading h2 {
-    font-size: .82rem;
-    font-weight: 900;
-    letter-spacing: .015em;
-    line-height: 1.2;
-    text-transform: uppercase;
   }
   cvp-home .home-categories {
     padding: .5rem 0 1.1rem;
@@ -4016,38 +3973,21 @@ body .home-categories .category-card strong {
 .product-buy.disabled { pointer-events: none; color: var(--ink-500); background: var(--ink-100); box-shadow: none; }
 
 .admin-store-page { display: grid; gap: 1rem; }
-.admin-locked-note { display: flex; gap: .8rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid var(--amber-300); border-radius: .9rem; background: var(--amber-100); }
-.admin-locked-note > span { width: 2rem; height: 2rem; flex: 0 0 auto; display: grid; place-items: center; border-radius: .6rem; color: var(--brand-900); background: #fff; }
-.admin-locked-note strong { color: var(--ink-900); }
-.admin-locked-note p { margin: .15rem 0 0; color: var(--ink-600); font-size: .8rem; }
 .admin-content-editor, .admin-products-card { display: grid; gap: 1rem; }
 .admin-editor-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(18rem, .85fr); gap: 1.25rem; align-items: start; }
 .admin-editor-form { display: grid; gap: 1rem; }
 .admin-editor-form label, .admin-product-form label { display: grid; gap: .3rem; color: var(--ink-700); font-size: .78rem; font-weight: 750; }
 .admin-editor-form label small { color: var(--ink-500); font-weight: 500; }
-.admin-editor-form input[type="color"] { min-height: 2.75rem; padding: .25rem; }
-.admin-media-field, .campaign-links-field { min-width: 0; margin: 0; padding: .8rem .9rem; border: 1px solid var(--ink-200); border-radius: .8rem; background: var(--brand-50); }
-.admin-media-field legend, .campaign-links-field legend { padding-inline: .25rem; color: var(--ink-800); font-size: .8rem; font-weight: 850; }
-.admin-media-field > p, .campaign-links-field > p { margin: 0 0 .65rem; color: var(--ink-500); font-size: .76rem; font-weight: 500; }
+.admin-media-field { min-width: 0; margin: 0; padding: .8rem .9rem; border: 1px solid var(--ink-200); border-radius: .8rem; background: var(--brand-50); }
+.admin-media-field legend { padding-inline: .25rem; color: var(--ink-800); font-size: .8rem; font-weight: 850; }
+.admin-media-field > p { margin: 0 0 .65rem; color: var(--ink-500); font-size: .76rem; font-weight: 500; }
 .admin-media-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-bottom: .7rem; }
 .admin-media-controls > span { min-width: 8rem; flex: 1 1 10rem; color: var(--ink-600); font-size: .75rem; font-weight: 600; overflow-wrap: anywhere; }
 .admin-media-controls .text-button { width: auto; }
-.campaign-media-type { max-width: 14rem; }
-.campaign-link-row { display: grid; grid-template-columns: minmax(8rem, .8fr) minmax(12rem, 1.4fr) auto; gap: .65rem; align-items: end; margin-top: .65rem; }
-.campaign-link-row .text-button { min-height: 2.6rem; }
-.campaign-add-link { margin-top: .7rem; }
 .admin-editor-form .toggle-line, .admin-product-form .toggle-line { display: flex; flex-direction: row; align-items: center; gap: .45rem; min-height: 2.4rem; }
 .admin-editor-form .toggle-line input, .admin-product-form .toggle-line input { width: 1rem; min-height: 1rem; }
 .admin-campaign-preview { display: grid; gap: .45rem; min-width: 0; }
 .admin-campaign-preview > span { color: var(--ink-500); font-size: .72rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
-.admin-campaign-preview > article { min-height: 17rem; position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: center; padding: 1.25rem; border-radius: 1rem; box-shadow: var(--shadow-sm); }
-.admin-campaign-preview > article > div { position: relative; z-index: 2; width: 62%; display: grid; justify-items: start; gap: .4rem; }
-.admin-campaign-preview > article small { padding: .22rem .45rem; border: 1px solid currentColor; border-radius: 999px; font-size: .6rem; font-weight: 850; }
-.admin-campaign-preview > article h3 { margin: 0; color: inherit; font-size: 1.55rem; line-height: 1; }
-.admin-campaign-preview > article p { margin: 0; color: inherit; font-size: .76rem; line-height: 1.4; }
-.admin-campaign-preview > article b { margin-top: .25rem; padding: .38rem .55rem; border-radius: .45rem; color: var(--brand-900); background: #fff; font-size: .72rem; }
-.admin-campaign-preview > article img, .admin-campaign-preview > article video { position: absolute; z-index: 1; right: -2.5rem; bottom: -.5rem; width: 60%; height: 75%; object-fit: contain; filter: drop-shadow(0 10px 12px rgba(0,0,0,.16)); }
-.admin-campaign-preview > article video { right: .5rem; filter: none; }
 .admin-product-form { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--brand-200); border-radius: .9rem; background: var(--brand-50); }
 .admin-checks { display: grid; align-content: end; gap: .25rem; }
 .admin-product-list { display: grid; gap: .65rem; }
@@ -4083,8 +4023,6 @@ body .home-categories .category-card strong {
   .admin-product-list > article { grid-template-columns: 3.25rem minmax(0, 1fr); }
   .admin-product-thumb { width: 3.25rem; height: 3.25rem; }
   .admin-product-meta { grid-column: 1 / -1; grid-template-columns: 1fr auto auto; justify-items: start; align-items: center; }
-  .campaign-link-row { grid-template-columns: 1fr; gap: .45rem; }
-  .campaign-link-row .text-button { justify-self: start; min-height: 2rem; }
 }
 
 @media (min-width: 48rem) and (max-width: 63.999rem) {

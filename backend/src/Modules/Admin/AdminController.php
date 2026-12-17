@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace ChezVoust\Modules\Admin;
 
 use ChezVoust\Modules\Catalog\PromotionVideo;
-use ChezVoust\Modules\Catalog\PromotionEffects;
 
 use ChezVoust\Core\ApiException;
 use ChezVoust\Core\Audit;
@@ -279,19 +278,14 @@ final class AdminController extends Controller
     public function promotions(Request $request, array $params, ?array $auth): Response
     {
         $promotions = $this->db->query(
-            'SELECT public_id AS id, placement, service_public_id AS serviceId, title, subtitle, cta_label AS ctaLabel, cta_url AS ctaUrl,
-                    image_url AS imageUrl, media_type AS mediaType, media_frame AS mediaFrame, effects, button_placement AS buttonPlacement,
-                    video_duration_ms AS videoDurationMs, rotation_weight AS rotationWeight,
-                    secondary_links AS secondaryLinks, badge_text AS badgeText, terms_text AS termsText,
-                    background_color AS backgroundColor, text_color AS textColor, active, starts_at AS startsAt,
-                    ends_at AS endsAt, sort_order AS sortOrder FROM promotions ORDER BY sort_order, created_at DESC, promotions.id DESC'
+            'SELECT public_id AS id, placement, service_public_id AS serviceId,
+                    image_url AS imageUrl, media_type AS mediaType, video_duration_ms AS videoDurationMs,
+                    JSON_EXTRACT(media_frame, \'$.framing\') AS framing,
+                    active, sort_order AS sortOrder
+             FROM promotions ORDER BY sort_order, created_at DESC, promotions.id DESC'
         )->fetchAll();
         foreach ($promotions as &$promotion) {
-            $promotion['mediaFrame'] = isset($promotion['mediaFrame']) ? json_decode($promotion['mediaFrame'], true) : null;
-            $promotion['effects'] = isset($promotion['effects']) ? json_decode($promotion['effects'], true) : null;
-            $promotion['secondaryLinks'] = is_string($promotion['secondaryLinks'] ?? null)
-                ? (json_decode($promotion['secondaryLinks'], true) ?: [])
-                : [];
+            $promotion['framing'] = json_decode($promotion['framing'] ?? 'null', true);
         }
         unset($promotion);
         register_shutdown_function(function (): void {
@@ -311,108 +305,87 @@ final class AdminController extends Controller
 
     public function createPromotion(Request $request, array $params, ?array $auth): Response
     {
-        $data = Validator::validate($request->body, [
-            'title' => ['required', 'string', 'min:3', 'max:160'], 'subtitle' => ['nullable', 'string', 'max:300'],
-            'placement' => ['sometimes', 'string', 'in:home,services'], 'serviceId' => ['sometimes', 'nullable', 'uuid'],
-            'ctaLabel' => ['nullable', 'string', 'max:60'], 'ctaUrl' => ['nullable', 'string', 'max:255'],
-            'imageUrl' => ['nullable', 'string', 'max:1024'], 'badgeText' => ['nullable', 'string', 'max:80'],
-            'mediaType' => ['nullable', 'string', 'in:image,video'],
-            'mediaFrame' => ['nullable', 'array'],
-            'effects' => ['sometimes', 'nullable', 'array'],
-            'videoDurationMs' => ['nullable', 'integer', 'min:1', 'max:60000'],
-            'rotationWeight' => ['sometimes', 'integer', 'min:1', 'max:5'],
-            'buttonPlacement' => ['nullable', 'string', 'in:banner,below,both'],
-            'active' => ['sometimes', 'boolean'],
-            'termsText' => ['nullable', 'string', 'max:300'],
-            'backgroundColor' => ['nullable', 'string', 'max:20'], 'textColor' => ['nullable', 'string', 'max:20'],
-            'startsAt' => ['nullable', 'date'], 'endsAt' => ['nullable', 'date'], 'sortOrder' => ['nullable', 'integer', 'min:0', 'max:999'],
-        ]);
-        $this->validateWebPath($data['ctaUrl'] ?? null);
-        $this->validateWebPath($data['imageUrl'] ?? null);
-        $secondaryLinks = $this->validatePromotionLinks($request->body['secondaryLinks'] ?? []);
-        $data['effects'] = PromotionEffects::validate($data['effects'] ?? null);
+        $data = $this->promotionPublication($request->body);
         $publicId = Uuid::v4();
-        $publication = $this->writePromotion($publicId, $data, function (array $publication) use ($data, $publicId, $secondaryLinks): void {
-          $this->db->prepare(
-            'INSERT INTO promotions
-                (public_id, placement, service_public_id, title, subtitle, cta_label, cta_url, image_url, media_type, media_frame, effects, video_duration_ms, rotation_weight, button_placement, secondary_links, badge_text, terms_text, background_color, text_color, active, starts_at, ends_at, sort_order, created_at, updated_at)
-             VALUES (:public_id, :placement, :service_public_id, :title, :subtitle, :cta_label, :cta_url, :image_url, :media_type, :media_frame, :effects, :video_duration_ms, :rotation_weight, :button_placement, :secondary_links, :badge_text, :terms_text, :background_color, :text_color, :active,
-                     :starts_at, :ends_at, :sort_order, UTC_TIMESTAMP(), UTC_TIMESTAMP())'
-        )->execute([
-            'public_id' => $publicId, 'title' => $data['title'], 'subtitle' => $data['subtitle'] ?? null,
-            'placement' => $publication['placement'], 'service_public_id' => $publication['serviceId'],
-            'cta_label' => $data['ctaLabel'] ?? null, 'cta_url' => $data['ctaUrl'] ?? null,
-            'image_url' => $data['imageUrl'] ?? null, 'media_type' => $data['mediaType'] ?? 'image',
-            'media_frame' => $this->encodeMediaFrame($data['mediaFrame'] ?? null),
-            'effects' => $data['effects'] === null ? null : json_encode($data['effects'], JSON_THROW_ON_ERROR),
-            'video_duration_ms' => $publication['videoDurationMs'], 'rotation_weight' => $data['rotationWeight'] ?? 3,
-            'button_placement' => $data['buttonPlacement'] ?? 'banner',
-            'secondary_links' => $secondaryLinks === [] ? null : json_encode($secondaryLinks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            'badge_text' => $data['badgeText'] ?? null,
-            'terms_text' => $data['termsText'] ?? null,
-            'background_color' => $data['backgroundColor'] ?? '#08B86F', 'text_color' => $data['textColor'] ?? '#FFFFFF',
-            'active' => (int) ($data['active'] ?? true),
-            'starts_at' => $data['startsAt'] ?? null, 'ends_at' => $data['endsAt'] ?? null, 'sort_order' => $data['sortOrder'] ?? 0,
-          ]);
+        $publication = $this->writePromotion($publicId, $data, function (array $publication) use ($data, $publicId): void {
+            $this->db->prepare(
+                'INSERT INTO promotions
+                    (public_id, placement, service_public_id, title, image_url, media_type, media_frame, video_duration_ms,
+                     active, sort_order, created_at, updated_at)
+                 VALUES (:public_id, :placement, :service_public_id, :title, :image_url, :media_type, :media_frame, :video_duration_ms,
+                         :active, :sort_order, UTC_TIMESTAMP(), UTC_TIMESTAMP())'
+            )->execute([
+                'public_id' => $publicId,
+                'placement' => $publication['placement'],
+                'service_public_id' => $publication['serviceId'],
+                'title' => 'Campaign',
+                'image_url' => $data['imageUrl'],
+                'media_type' => $data['mediaType'] ?? 'image',
+                'media_frame' => isset($data['framing']) ? $this->encodePromotionFraming($data['framing']) : null,
+                'video_duration_ms' => $publication['videoDurationMs'],
+                'active' => (int) ($data['active'] ?? true),
+                'sort_order' => $data['sortOrder'] ?? 0,
+            ]);
         }, create: true);
         return Response::data(['id' => $publicId] + $publication + $data, 201);
     }
 
     public function updatePromotion(Request $request, array $params, ?array $auth): Response
     {
-        $data = Validator::validate($request->body, [
-            'title' => ['sometimes', 'string', 'min:3', 'max:160'], 'subtitle' => ['sometimes', 'nullable', 'string', 'max:300'],
-            'placement' => ['sometimes', 'string', 'in:home,services'], 'serviceId' => ['sometimes', 'nullable', 'uuid'],
-            'ctaLabel' => ['sometimes', 'nullable', 'string', 'max:60'], 'ctaUrl' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'imageUrl' => ['sometimes', 'nullable', 'string', 'max:1024'], 'badgeText' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'mediaType' => ['sometimes', 'string', 'in:image,video'],
-            'mediaFrame' => ['sometimes', 'nullable', 'array'],
-            'effects' => ['sometimes', 'nullable', 'array'],
-            'videoDurationMs' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:60000'],
-            'rotationWeight' => ['sometimes', 'integer', 'min:1', 'max:5'],
-            'buttonPlacement' => ['sometimes', 'string', 'in:banner,below,both'],
-            'secondaryLinks' => ['sometimes', 'array', 'max:3'],
-            'termsText' => ['sometimes', 'nullable', 'string', 'max:300'], 'backgroundColor' => ['sometimes', 'string', 'max:20'],
-            'textColor' => ['sometimes', 'string', 'max:20'], 'active' => ['sometimes', 'boolean'],
-            'startsAt' => ['sometimes', 'nullable', 'date'], 'endsAt' => ['sometimes', 'nullable', 'date'],
-            'sortOrder' => ['sometimes', 'integer', 'min:0', 'max:999'],
-        ]);
-        $this->validateWebPath($data['ctaUrl'] ?? null);
-        $this->validateWebPath($data['imageUrl'] ?? null);
-        if (array_key_exists('secondaryLinks', $data)) {
-            $data['secondaryLinks'] = $this->validatePromotionLinks($data['secondaryLinks']);
-        }
+        $data = $this->promotionPublication($request->body);
         $map = [
-            'title' => 'title', 'subtitle' => 'subtitle', 'ctaLabel' => 'cta_label', 'ctaUrl' => 'cta_url',
-            'placement' => 'placement', 'serviceId' => 'service_public_id',
-            'imageUrl' => 'image_url', 'mediaType' => 'media_type', 'mediaFrame' => 'media_frame', 'buttonPlacement' => 'button_placement',
-            'videoDurationMs' => 'video_duration_ms', 'rotationWeight' => 'rotation_weight',
-            'secondaryLinks' => 'secondary_links', 'badgeText' => 'badge_text', 'termsText' => 'terms_text',
-            'backgroundColor' => 'background_color', 'textColor' => 'text_color', 'effects' => 'effects', 'active' => 'active',
-            'startsAt' => 'starts_at', 'endsAt' => 'ends_at', 'sortOrder' => 'sort_order',
+            'placement' => 'placement', 'serviceId' => 'service_public_id', 'imageUrl' => 'image_url',
+            'mediaType' => 'media_type', 'framing' => 'media_frame', 'videoDurationMs' => 'video_duration_ms',
+            'active' => 'active', 'sortOrder' => 'sort_order',
         ];
-        if (array_key_exists('secondaryLinks', $data)) {
-            $data['secondaryLinks'] = $data['secondaryLinks'] === [] ? null : json_encode($data['secondaryLinks'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        }
-        $values = $data;
-        if (array_key_exists('effects', $data)) {
-            $data['effects'] = PromotionEffects::validate($data['effects']);
-            $values['effects'] = $data['effects'] === null ? null : json_encode($data['effects'], JSON_THROW_ON_ERROR);
-        }
-        if (array_key_exists('mediaFrame', $data)) {
-            $values['mediaFrame'] = $this->encodeMediaFrame($data['mediaFrame']);
-        }
-        $publication = $this->writePromotion($params['id'], $data, function (array $publication) use ($params, $values, $map): void {
-            if ($values !== []) $values = $publication + $values;
-            $this->dynamicUpdate('promotions', $params['id'], $values, $map);
+        $publication = $this->writePromotion($params['id'], $data, function (array $publication, ?string $previousFrame) use ($params, $data, $map): void {
+            $changes = $data === [] ? [] : $publication + $data;
+            if (isset($data['framing'])) {
+                $changes['framing'] = $this->encodePromotionFraming($data['framing'], $previousFrame);
+            }
+            $this->dynamicUpdate('promotions', $params['id'], $changes, $map);
         });
         return Response::data(['id' => $params['id']] + $publication + $data);
+    }
+
+    private function promotionPublication(array $body): array
+    {
+        $data = Validator::validate($body, [
+            'placement' => ['sometimes', 'string', 'in:home,services'],
+            'serviceId' => ['sometimes', 'nullable', 'uuid'],
+            'imageUrl' => ['sometimes', 'nullable', 'string', 'max:1024'],
+            'mediaType' => ['sometimes', 'string', 'in:image,video'],
+            'framing' => ['sometimes', 'array'],
+            'videoDurationMs' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:60000'],
+            'active' => ['sometimes', 'boolean'],
+            'sortOrder' => ['sometimes', 'integer', 'min:0', 'max:999'],
+        ]);
+        if (isset($data['imageUrl'])) {
+            $data['imageUrl'] = trim($data['imageUrl']) ?: null;
+            $this->validateWebPath($data['imageUrl']);
+        }
+        if (isset($data['framing'])) {
+            $data['framing'] = Validator::validate($data['framing'], [
+                'fit' => ['required', 'string', 'in:cover,contain'],
+                'x' => ['required', 'integer', 'min:0', 'max:100'],
+                'y' => ['required', 'integer', 'min:0', 'max:100'],
+            ]);
+        }
+        return $data;
+    }
+
+    private function encodePromotionFraming(array $framing, ?string $previousFrame = null): string
+    {
+        $decoded = json_decode($previousFrame ?? 'null', true);
+        $frame = is_array($decoded) ? $decoded : [];
+        $frame['framing'] = $framing;
+        return json_encode($frame, JSON_THROW_ON_ERROR);
     }
 
     private function writePromotion(string $id, array $data, callable $write, bool $create = false): array
     {
         return $this->uploads->withCampaignLock(function () use ($id, $data, $write, $create): array {
-            $select = 'SELECT placement, service_public_id, media_type, image_url, video_duration_ms, cta_url, media_frame, secondary_links
+            $select = 'SELECT placement, service_public_id, media_type, image_url, video_duration_ms, active, cta_url, media_frame, secondary_links
                        FROM promotions WHERE public_id = :id';
             $current = $create ? [] : $this->requireRow($select, ['id' => $id]);
             $placement = $data['placement'] ?? $current['placement'] ?? 'home';
@@ -424,6 +397,11 @@ final class AdminController extends Controller
             }
             $type = $data['mediaType'] ?? ($current['media_type'] ?? 'image');
             $url = array_key_exists('imageUrl', $data) ? $data['imageUrl'] : ($current['image_url'] ?? null);
+            if (!is_string($url) || trim($url) === '') {
+                if ($create || (bool) ($data['active'] ?? $current['active'] ?? true)) {
+                    throw new ApiException(422, 'PROMOTION_MEDIA_REQUIRED', 'Adicione a imagem ou o vídeo da campanha.');
+                }
+            }
             $duration = null;
             if (PromotionVideo::hasSource($type, $url)) {
                 $alreadyVideo = PromotionVideo::hasSource($current['media_type'] ?? null, $current['image_url'] ?? null);
@@ -439,7 +417,7 @@ final class AdminController extends Controller
             $publication = ['videoDurationMs' => $duration, 'placement' => $placement, 'serviceId' => $serviceId];
             $this->db->beginTransaction();
             try {
-                $write($publication);
+                $write($publication, $current['media_frame'] ?? null);
                 $saved = $this->requireRow($select, ['id' => $id]);
                 $this->uploads->attachNewReferences($saved, $current, $this->config['url']);
                 $this->db->commit();
@@ -654,54 +632,6 @@ final class AdminController extends Controller
         if (is_string($value) && $value !== '' && preg_match('#^(?:/|https://)#i', $value) !== 1) {
             throw new ApiException(422, 'INVALID_URL', 'Use um endereço interno iniciado por / ou um endereço HTTPS.');
         }
-    }
-
-    private function validatePromotionLinks(mixed $links): array
-    {
-        if (!is_array($links) || count($links) > 3) {
-            throw new ApiException(422, 'INVALID_PROMOTION_LINKS', 'Adicione no máximo três links à campanha.');
-        }
-
-        $validated = [];
-        foreach ($links as $link) {
-            if (!is_array($link) || !is_string($link['label'] ?? null) || !is_string($link['url'] ?? null)) {
-                throw new ApiException(422, 'INVALID_PROMOTION_LINK', 'Cada link precisa de um texto e um destino.');
-            }
-            $label = trim($link['label']);
-            $url = trim($link['url']);
-            if ($label === '' || mb_strlen($label) > 40 || $url === '' || mb_strlen($url) > 255) {
-                throw new ApiException(422, 'INVALID_PROMOTION_LINK', 'Informe o texto e o destino de cada link (até 40 caracteres no texto).');
-            }
-            $this->validateWebPath($url);
-            $placement = Validator::validate($link, ['placement' => ['sometimes', 'string', 'in:banner,below,both']]);
-            $validated[] = ['label' => $label, 'url' => $url, 'placement' => $placement['placement'] ?? 'below'];
-        }
-        return $validated;
-    }
-
-    private function encodeMediaFrame(?array $frame): ?string
-    {
-        if ($frame === null) {
-            return null;
-        }
-
-        $validated = Validator::validate($frame, [
-            'fit' => ['required', 'string', 'in:contain,cover'],
-            'x' => ['required', 'integer', 'min:0', 'max:100'],
-            'y' => ['required', 'integer', 'min:0', 'max:100'],
-            'size' => ['sometimes', 'integer', 'min:40', 'max:100'],
-            'layout' => ['sometimes', 'string', 'in:side,background'],
-            'posterUrl' => ['sometimes', 'nullable', 'string', 'max:1024'],
-            'backgroundKey' => ['sometimes', 'nullable', 'array'],
-        ]);
-        $this->validateWebPath($validated['posterUrl'] ?? null);
-        if (isset($validated['backgroundKey'])) {
-            $validated['backgroundKey'] = Validator::validate($validated['backgroundKey'], [
-                'color' => ['required', 'string', 'regex:/^#[a-fA-F0-9]{6}$/D'],
-                'tolerance' => ['required', 'integer', 'min:5', 'max:100'],
-            ]);
-        }
-        return json_encode($validated, JSON_THROW_ON_ERROR);
     }
 
     private function slug(string $value): string

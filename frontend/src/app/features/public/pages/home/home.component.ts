@@ -1,40 +1,30 @@
 import { ChangeDetectionStrategy, Component, NgZone, OnInit, afterNextRender, computed, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { MarketplaceService } from '../../../../core/data-access/marketplace.service';
-import { DEFAULT_HOME_PROMOTION_BADGE, Promotion, ProviderProfile, Service, ServiceCategory } from '../../../../core/models';
+import { Promotion, ProviderProfile, Service, ServiceCategory } from '../../../../core/models';
 import { ProviderCardComponent, ServiceCardComponent, ServiceIconComponent, StatePanelComponent } from '../../../../shared/components';
-import { HomePromotionBannerComponent } from '../../../../shared/components/home-promotion-banner/home-promotion-banner.component';
+import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
 import { HorizontalScrollDirective } from '../../../../shared/directives/horizontal-scroll.directive';
 import { categoryPublicPath } from '../../../../shared/utils/public-url.util';
 import { nextPromotionIndex, PROMOTION_SLOT_MS } from '../../../../shared/utils/promotion-rotation.util';
 import { SeoService } from '../../../../core/seo/seo.service';
 import { HomeHeroComponent } from '../../components/home-hero/home-hero.component';
 
-const DEFAULT_PROMOTION: Promotion = {
-  id: 'default', title: 'Produtos para cuidar melhor da sua casa', subtitle: 'Seleção de utilidades e equipamentos para facilitar sua rotina.',
-  ctaLabel: 'Conhecer a loja', ctaUrl: '/produtos', imageUrl: '/images/promo-laundry-discount-v1.webp', badgeText: DEFAULT_HOME_PROMOTION_BADGE,
-  mediaType: 'image', buttonPlacement: 'banner', secondaryLinks: [],
-  termsText: 'Preços e disponibilidade podem mudar sem aviso prévio.', backgroundColor: '#096653', textColor: '#FFFFFF'
-};
-
 @Component({
   selector: 'cvp-home',
   standalone: true,
-  imports: [HomeHeroComponent, HomePromotionBannerComponent, HorizontalScrollDirective, ProviderCardComponent, RouterLink, ServiceCardComponent, ServiceIconComponent, StatePanelComponent],
+  imports: [HomeHeroComponent, PromotionMediaComponent, HorizontalScrollDirective, ProviderCardComponent, RouterLink, ServiceCardComponent, ServiceIconComponent, StatePanelComponent],
   template: `
     <cvp-home-hero [(query)]="heroQuery" (searchRequested)="searchServices()" />
     @if (promotion(); as campaign) {
-      <section class="section home-section home-deals" aria-labelledby="discounts-title">
-        <div class="container">
-          <div class="home-deals-heading">
-            <span class="eyebrow">Loja ChezVoust</span>
-            <h2 id="discounts-title">Produtos e ofertas especiais</h2>
+      @if (campaign.imageUrl; as mediaUrl) {
+        <section class="section home-section home-deals" aria-label="Publicidade">
+          <div class="container">
+            <cvp-promotion-media [src]="mediaUrl" [mediaType]="campaign.mediaType ?? 'image'" [framing]="campaign.framing" />
           </div>
-          <cvp-home-promotion-banner [campaign]="campaign" />
-        </div>
-      </section>
+        </section>
+      }
     }
-
     <section class="section home-section home-categories" aria-labelledby="categorias-title">
       <div class="container">
         <div class="section-heading"><div><span class="eyebrow">Tudo em um só lugar</span><h2 id="categorias-title">Nossos serviços</h2></div><a class="text-link" routerLink="/servicos">Ver todos <span aria-hidden="true">→</span></a></div>
@@ -91,7 +81,7 @@ export class HomeComponent implements OnInit {
   readonly categories = signal<ServiceCategory[]>([]);
   readonly popularServices = signal<Service[]>([]);
   readonly providers = signal<ProviderProfile[]>([]);
-  readonly promotions = signal<Promotion[]>([DEFAULT_PROMOTION]);
+  readonly promotions = signal<Promotion[]>([]);
   readonly promotionIndex = signal(0);
   readonly promotion = computed(() => this.promotions()[this.promotionIndex()]);
   readonly loading = signal(true);
@@ -104,9 +94,9 @@ export class HomeComponent implements OnInit {
       if (!this.rotationReady()) return;
       const campaigns = this.promotions();
       if (campaigns.length < 2) return;
-      this.promotionIndex.set(nextPromotionIndex(campaigns));
+      this.promotionIndex.set(nextPromotionIndex(campaigns.length));
       const interval = this.zone.runOutsideAngular(() => window.setInterval(() => {
-        this.promotionIndex.update((current) => nextPromotionIndex(campaigns, current));
+        this.promotionIndex.update((current) => nextPromotionIndex(campaigns.length, current));
       }, PROMOTION_SLOT_MS));
       onCleanup(() => window.clearInterval(interval));
     });
@@ -141,7 +131,7 @@ export class HomeComponent implements OnInit {
     this.marketplace.home().subscribe({
       next: ({ promotions, categories, services, professionals }) => {
         this.promotionIndex.set(0);
-        this.promotions.set(promotions);
+        this.promotions.set(promotions.filter((campaign) => campaign.imageUrl));
         this.categories.set(categories);
         const popular = services.filter((item) => item.popular);
         this.popularServices.set((popular.length ? popular : services).slice(0, 4));

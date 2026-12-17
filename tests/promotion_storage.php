@@ -120,14 +120,19 @@ try {
         $_POST = $body;
         return Request::capture();
     };
-    $legacy = $admin->createPromotion($request(['title' => 'Legacy home fixture']), [], null)->payload['data']['id'];
-    $allServices = $admin->createPromotion($request(['title' => 'All services fixture', 'placement' => 'services']), [], null)->payload['data']['id'];
-    $effects = [
-        'circle' => ['enabled' => true, 'color' => '#f26077', 'x' => 76, 'y' => 0, 'size' => 65],
-        'band' => ['enabled' => true, 'color' => '#a8cfb8', 'width' => 35, 'opacity' => 65],
-    ];
+    $artwork = '/images/promo-laundry-discount-v1.webp';
+    try {
+        $admin->createPromotion($request(['placement' => 'home']), [], null);
+        throw new RuntimeException('A new campaign must include media.');
+    } catch (ApiException $failure) {
+        verify($failure->errorCode === 'PROMOTION_MEDIA_REQUIRED', 'Reject a campaign without media.');
+    }
+    $legacy = $admin->createPromotion($request(['imageUrl' => $artwork]), [], null)->payload['data']['id'];
+    $db->prepare("UPDATE promotions SET cta_label = 'Legacy button', effects = JSON_OBJECT('circle', true),
+        media_frame = JSON_OBJECT('posterUrl', '/images/legacy-cover.webp') WHERE public_id = ?")->execute([$legacy]);
+    $allServices = $admin->createPromotion($request(['imageUrl' => $artwork, 'placement' => 'services']), [], null)->payload['data']['id'];
     $specific = $admin->createPromotion($request([
-        'title' => 'Specific service fixture', 'placement' => 'services', 'serviceId' => $firstService, 'effects' => $effects,
+        'imageUrl' => $artwork, 'placement' => 'services', 'serviceId' => $firstService,
     ]), [], null)->payload['data']['id'];
     $homeCampaigns = static fn (): array => array_column($catalog->home($request(), [], null)->payload['data']['promotions'], 'id');
     $serviceCampaigns = static fn (string $id): array => array_column(
@@ -136,15 +141,24 @@ try {
     verify($homeCampaigns() === [$legacy], 'Only home campaigns are visible on the home page.');
     verify($serviceCampaigns($firstService) === [$specific, $allServices], 'A service receives its own and shared campaigns.');
     verify($serviceCampaigns($otherService) === [$allServices], 'An unrelated service receives only shared campaigns.');
-    $serviceEffects = array_column($catalog->service($request(), ['id' => $firstService], null)->payload['data']['promotions'], 'effects', 'id');
-    verify($serviceEffects[$specific] == $effects && $serviceEffects[$allServices] === null, 'Service banners publish the saved effects and accept legacy campaigns.');
-    $effects['band']['enabled'] = false;
-    $admin->updatePromotion($request(['effects' => $effects]), ['id' => $specific], null);
+    verify($catalog->home($request(), [], null)->payload['data']['promotions'][0] === [
+        'id' => $legacy, 'imageUrl' => $artwork, 'mediaType' => 'image', 'framing' => null,
+    ], 'Public advertising includes only the submitted media, even for a legacy campaign.');
+    $framing = ['fit' => 'cover', 'x' => 72, 'y' => 28];
+    $admin->updatePromotion($request(['framing' => $framing]), ['id' => $legacy], null);
+    $publicFraming = $catalog->home($request(), [], null)->payload['data']['promotions'][0]['framing'];
+    ksort($publicFraming);
+    ksort($framing);
+    verify($publicFraming === $framing, 'Public advertising uses the saved framing.');
+    $frameStatement = $db->prepare('SELECT media_frame FROM promotions WHERE public_id = ?');
+    $frameStatement->execute([$legacy]);
+    $storedFrame = json_decode($frameStatement->fetchColumn(), true, flags: JSON_THROW_ON_ERROR);
+    verify($storedFrame['posterUrl'] === '/images/legacy-cover.webp', 'A framing edit preserves legacy media references.');
     $moved = $admin->updatePromotion($request(['placement' => 'home']), ['id' => $specific], null)->payload['data'];
     verify($moved['serviceId'] === null && $homeCampaigns() === [$specific, $legacy], 'Moving a campaign home clears the old service target.');
     verify($serviceCampaigns($firstService) === [$allServices], 'Moving a campaign removes it from the former service.');
-    $homeEffects = array_column($catalog->home($request(), [], null)->payload['data']['promotions'], 'effects', 'id');
-    verify($homeEffects[$specific] == $effects && $homeEffects[$legacy] === null, 'Home banners retain effects and disabled settings on placement changes.');
+    $admin->updatePromotion($request(['active' => false]), ['id' => $specific], null);
+    verify($homeCampaigns() === [$legacy], 'Unpublishing a campaign removes it from the slot.');
 
     echo "PASS campaign registrations, placement, references, cleanup and public rate-limit buckets.\n";
 } finally {

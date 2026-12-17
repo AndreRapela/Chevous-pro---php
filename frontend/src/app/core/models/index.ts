@@ -72,55 +72,26 @@ export interface ServiceAddon {
 }
 
 export type PromotionPlacement = 'home' | 'services';
-export const DEFAULT_HOME_PROMOTION_BADGE = 'Novidades na loja';
+
+export interface PromotionFraming {
+  fit: 'cover' | 'contain';
+  x: number;
+  y: number;
+}
+
+export const DEFAULT_PROMOTION_FRAMING: Readonly<PromotionFraming> = { fit: 'cover', x: 50, y: 50 };
 
 export interface Promotion {
   id: string;
   placement?: PromotionPlacement;
   serviceId?: string | null;
-  title: string;
-  subtitle: string;
-  ctaLabel: string;
-  ctaUrl: string;
   imageUrl: string | null;
   mediaType?: 'image' | 'video';
-  mediaFrame?: PromotionMediaFrame | null;
-  effects?: PromotionEffects | null;
+  framing?: PromotionFraming;
   videoDurationMs?: number | null;
-  rotationWeight?: number;
-  buttonPlacement?: 'banner' | 'below' | 'both';
-  secondaryLinks?: PromotionLink[];
-  badgeText: string;
-  termsText: string;
-  backgroundColor: string;
-  textColor: string;
   active?: boolean;
-  startsAt?: string | null;
-  endsAt?: string | null;
   sortOrder?: number;
 }
-
-export interface PromotionLink {
-  label: string;
-  url: string;
-  placement?: 'banner' | 'below' | 'both';
-}
-
-export interface PromotionEffects {
-  circle: { enabled: boolean; color: string; x: number; y: number; size: number };
-  band: { enabled: boolean; color: string; width: number; opacity: number };
-}
-
-export interface PromotionMediaFrame {
-  fit: 'contain' | 'cover';
-  x: number;
-  y: number;
-  size: number;
-  layout?: 'side' | 'background';
-  posterUrl?: string | null;
-  backgroundKey?: { color: string; tolerance: number } | null;
-}
-
 export interface Product {
   id: string;
   name: string;

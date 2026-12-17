@@ -33,7 +33,6 @@
     "@angular/ssr": "22.3.0",
     "express": "5.3.0",
     "libphonenumber-js": "1.13.17",
-    "mediabunny": "1.66.3",
     "rxjs": "~7.8.2",
     "tslib": "^2.8.1",
     "zone.js": "~0.15.1"
@@ -58,10 +57,5 @@
     "esbuild@0.28.2": true,
     "lmdb@3.5.9": true,
     "msgpackr-extract@3.0.7": true
-  },
-  "overrides": {
-    "mediabunny": {
-      "@types/dom-webcodecs": "0.1.19"
-    }
   }
 }

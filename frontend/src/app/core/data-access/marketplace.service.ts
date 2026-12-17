@@ -5,13 +5,12 @@ import { environment } from '../../../environments/environment';
 import { ApiQuery, ApiService } from '../http/api.service';
 import { AppCurrency, LocalizationService } from '../localization/localization.service';
 import { normalizeProviderServicePrices } from '../../shared/utils/provider-service.util';
-import { rotationWeight } from '../../shared/utils/promotion-rotation.util';
 import { PostalCodeAddress, postalCodeDigits } from '../../shared/utils/postal-code.util';
 import { BOOKING_TIMEZONE } from '../../shared/utils/booking-time.util';
 import {
   Address, AppNotification, AvailabilityException, AvailabilityRule, Booking, BookingDraft, BookingOffer, BookingQuote, BookingStatus, ChatMessage,
   BookingConfirmation, Conversation, DashboardMetric, ProviderDashboard, ProviderJob,
-  DEFAULT_HOME_PROMOTION_BADGE, HomeContent, Product, ProfessionalComment, ProfessionalCourse, ProfessionalExperience, Promotion, PromotionLink, PromotionMediaFrame, ProviderProfile, ProviderRequest, ProviderService, PublicAvailability, Review, Service, ServiceCategory
+  DEFAULT_PROMOTION_FRAMING, HomeContent, Product, ProfessionalComment, ProfessionalCourse, ProfessionalExperience, Promotion, ProviderProfile, ProviderRequest, ProviderService, PublicAvailability, Review, Service, ServiceCategory
 } from '../models';
 
 type UnknownRecord = Record<string, unknown>;
@@ -246,53 +245,20 @@ export class MarketplaceService {
   private promotionModel(value: unknown, defaultPlacement: NonNullable<Promotion['placement']> = 'home'): Promotion {
     const item = this.record(value);
     const placement = item['placement'] === 'services' || item['placement'] === 'home' ? item['placement'] : defaultPlacement;
-    const home = placement === 'home';
+    const framing = this.record(item['framing']);
+    const { x, y } = DEFAULT_PROMOTION_FRAMING;
     return {
       id: this.string(item['id']), placement, serviceId: this.string(item['serviceId']) || null,
-      title: this.string(item['title'], home ? 'Produtos para sua casa' : ''),
-      subtitle: this.string(item['subtitle']), ctaLabel: this.string(item['ctaLabel'], home ? 'View products' : ''),
-      ctaUrl: this.string(item['ctaUrl'], home ? '/produtos' : ''), imageUrl: this.string(item['imageUrl']) || null,
-      mediaType: this.string(item['mediaType'], 'image') === 'video' ? 'video' : 'image',
-      mediaFrame: this.promotionFrame(item['mediaFrame']), effects: item['effects'] as Promotion['effects'],
+      imageUrl: this.string(item['imageUrl']).trim() || null,
+      mediaType: item['mediaType'] === 'video' ? 'video' : 'image',
+      framing: {
+        fit: framing['fit'] === 'contain' ? 'contain' : 'cover',
+        x: Math.max(0, Math.min(100, this.number(framing['x'] ?? x, x))),
+        y: Math.max(0, Math.min(100, this.number(framing['y'] ?? y, y)))
+      },
       videoDurationMs: this.number(item['videoDurationMs']) || null,
-      rotationWeight: rotationWeight(this.number(item['rotationWeight'])),
-      buttonPlacement: ['below', 'both'].includes(this.string(item['buttonPlacement'])) ? this.string(item['buttonPlacement']) as Promotion['buttonPlacement'] : 'banner',
-      secondaryLinks: Array.isArray(item['secondaryLinks'])
-        ? item['secondaryLinks'].map((value): PromotionLink => {
-            const link = this.record(value);
-            const placement = link['placement'];
-            return {
-              label: this.string(link['label']), url: this.string(link['url']),
-              placement: placement === 'banner' || placement === 'both' ? placement : 'below'
-            };
-          }).filter((link) => link.label && link.url).slice(0, 3)
-        : [],
-      badgeText: this.string(item['badgeText'], home ? DEFAULT_HOME_PROMOTION_BADGE : ''), termsText: this.string(item['termsText']),
-      backgroundColor: this.string(item['backgroundColor'], '#096653'), textColor: this.string(item['textColor'], '#FFFFFF'),
       active: item['active'] === undefined ? true : Boolean(Number(item['active'])),
-      startsAt: this.string(item['startsAt']) || null, endsAt: this.string(item['endsAt']) || null,
       sortOrder: this.number(item['sortOrder'])
-    };
-  }
-
-  private promotionFrame(value: unknown): PromotionMediaFrame | null {
-    const frame = this.record(value);
-    const fit = frame['fit'];
-    if (fit !== 'contain' && fit !== 'cover') return null;
-
-    const key = this.record(frame['backgroundKey']);
-    const color = this.string(key['color']);
-    return {
-      fit,
-      x: Math.max(0, Math.min(100, this.number(frame['x'], 50))),
-      y: Math.max(0, Math.min(100, this.number(frame['y'], 50))),
-      size: Math.max(40, Math.min(100, this.number(frame['size'], 100))),
-      layout: frame['layout'] === 'background' ? 'background' : 'side',
-      posterUrl: this.string(frame['posterUrl']) || null,
-      backgroundKey: /^#[\da-f]{6}$/i.test(color) ? {
-        color,
-        tolerance: Math.max(5, Math.min(100, this.number(key['tolerance'], 65)))
-      } : null
     };
   }
 

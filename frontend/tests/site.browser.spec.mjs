@@ -93,38 +93,6 @@ test('os cartões da home abrem detalhes e perfis com clique em telas estreitas'
   }
 });
 
-test('a campanha mantém título, botão e selo no idioma selecionado', async ({ page }) => {
-  await stubApi(page, {
-    'GET /api/v1/home': {
-      services: [], categories: [], professionals: [],
-      promotions: [{
-        id: 'offer', active: true, title: 'Ofertas escolhidas para você', ctaUrl: '/produtos', ctaLabel: 'Ver produto',
-        subtitle: 'Find useful products for cleaning, organizing, and home maintenance.', badgeText: 'BLACK FRIDAY OFFER',
-        secondaryLinks: [{ label: 'Ver ofertas', url: '/produtos', placement: 'banner' }],
-      }],
-    },
-  });
-  await page.goto(origin);
-  const campaign = page.locator('.home-discount-banner');
-  await expect(campaign.getByRole('heading')).toHaveText('Special offers picked for you');
-  await expect(campaign.locator('.home-discount-cta')).toHaveText('View product →');
-  await expect(campaign.locator('.home-discount-pill')).toHaveText('Black Friday offer');
-
-  const locale = page.locator('cvp-locale-controls .locale-trigger:visible').first();
-  await expect(locale.locator('.locale-trigger-value')).toHaveText('EN');
-  await locale.click();
-  const languages = page.getByRole('dialog', { name: 'Language', exact: true });
-  await expect(languages.locator('.locale-option')).toHaveCount(2);
-  await expect(languages.getByRole('button', { name: 'EN English' })).toHaveAttribute('aria-pressed', 'true');
-  await languages.getByRole('button', { name: 'FR French' }).click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'fr-FR');
-  await expect(campaign.getByRole('heading')).toHaveText('Des offres sélectionnées pour vous');
-  await expect(campaign.locator('.home-discount-cta')).toHaveText('Voir le produit →');
-  await expect(campaign.locator('.home-discount-pill')).toHaveText('Offre Black Friday');
-  await expect(campaign.locator('p')).toHaveText('Trouvez des produits utiles pour le nettoyage, le rangement et l’entretien de la maison.');
-  await expect(campaign.getByRole('link', { name: 'Voir les offres' })).toBeVisible();
-});
-
 test('o serviço sem campanha abre na lista com a foto do profissional', async ({ page }) => {
   await page.setViewportSize({ width: 414, height: 860 });
   const avatarUrl = '/images/perfil-eletricista-rafael-nunes-640.jpg';
@@ -136,68 +104,32 @@ test('o serviço sem campanha abre na lista com a foto do profissional', async (
 
   const list = page.locator('.service-detail-providers');
   await expect(list.getByRole('heading', { level: 1 })).toHaveText('Professionals for fixture electrician');
-  await expect(page.locator('.service-detail-hero')).toHaveCount(0);
+  await expect(page.locator('.service-detail-advertisement')).toHaveCount(0);
   const provider = list.locator('cvp-provider-card');
   await expect(provider.getByRole('heading', { name: 'Fixture Alex' })).toBeVisible();
   await expect(provider.locator('img')).toHaveAttribute('src', avatarUrl);
   await expect(provider.getByRole('link', { name: 'View profile' })).toHaveAttribute('href', '/profissionais/professional-1/fixture-alex-brussels');
 });
 
-test('uma campanha publicada no serviço exibe um só banner e alterna a foto e o nome juntos', async ({ page }) => {
+test('a propaganda do serviço mostra só a mídia e mantém a lista de profissionais', async ({ page }) => {
   await page.setViewportSize({ width: 414, height: 860 });
   const artwork = '/images/promo-laundry-discount-v1.webp';
-  const first = { id: 'professional-1', name: 'Fixture Alex', city: 'Brussels', avatarUrl: '/images/perfil-eletricista-rafael-nunes-640.jpg' };
-  const second = { id: 'professional-2', name: 'Fixture Robin', city: 'Brussels', avatarUrl: '/images/perfil-tecnico-bruno-almeida-640.jpg' };
-  const service = {
-    id: 'electrical', slug: 'fixture-electrician', name: 'Fixture electrician', categoryId: 'repairs',
-    promotions: [
-      {
-        id: 'first', title: 'Priority slots', subtitle: 'Book a visit this week.', imageUrl: artwork,
-        effects: {
-          circle: { enabled: true, color: '#f26077', x: 76, y: 0, size: 65 },
-          band: { enabled: true, color: '#a8cfb8', width: 35, opacity: 65 },
-        },
-      },
-      { id: 'second', title: 'Evening visits', ctaLabel: 'Ver ofertas', ctaUrl: '/ajuda' },
-    ],
-  };
   await stubApi(page, {
-    'GET /api/v1/services/fixture-electrician': service,
-    'GET /api/v1/professionals': [first, second],
+    'GET /api/v1/services/fixture-electrician': {
+      id: 'electrical', slug: 'fixture-electrician', name: 'Fixture electrician',
+      promotions: [{ id: 'ready', imageUrl: artwork, title: 'Legacy headline', ctaUrl: '/ajuda' }],
+    },
+    'GET /api/v1/professionals': [{ id: 'professional-1', name: 'Fixture Alex', city: 'Brussels' }],
   });
-  const start = new Date('2026-11-26T14:00:00Z');
-  await page.clock.install({ time: start });
-  await page.clock.pauseAt(new Date(start.getTime() + 500));
-  await page.goto(`${origin}/servicos/fixture-electrician`);
+  await page.goto(origin + '/servicos/fixture-electrician');
 
-  const banner = page.locator('.service-detail-hero article');
-  await expect.poll(async () => {
-    await page.clock.runFor(20);
-    return (await banner.locator('.service-banner-title').allTextContents())[0];
-  }).toBe('Priority slots');
-  await expect(banner).toHaveCount(1);
-  await expect(banner.getByRole('heading', { level: 1 })).toHaveText(service.name);
-  await expect(banner.locator('.service-banner-media img')).toHaveAttribute('src', artwork);
-  await expect(banner.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
-  await expect(banner.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
-  const profile = banner.locator('.service-banner-profile');
-  await expect(profile).toContainText(first.name);
-  await expect(profile.locator('img')).toHaveAttribute('src', first.avatarUrl);
-  const copy = await banner.locator('.service-detail-copy').boundingBox();
-  const portrait = await profile.locator('img').boundingBox();
-  expect(portrait.x).toBeGreaterThan(copy.x + copy.width);
-  expect((await banner.boundingBox()).height).toBeLessThan(310);
-
-  await page.clock.fastForward(60_200);
-  await page.clock.runFor(100);
-  await expect(banner.locator('.service-banner-title')).toHaveText('Evening visits');
-  await expect(banner.locator('cvp-promotion-effects')).toHaveCount(0);
-  await expect(profile).toContainText(second.name);
-  await expect(profile.locator('img')).toHaveAttribute('src', second.avatarUrl);
-  await expect(profile).toHaveAttribute('href', '/profissionais/professional-2/fixture-robin-brussels');
-  await expect(banner.getByRole('link', { name: 'View offers' })).toHaveAttribute('href', '/ajuda');
+  const advertisement = page.locator('.service-detail-advertisement');
+  await expect(advertisement.locator('img')).toHaveAttribute('src', artwork);
+  await expect(advertisement.getByRole('heading')).toHaveCount(0);
+  await expect(advertisement.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Professionals for fixture electrician');
+  await expect(page.getByRole('heading', { name: 'Fixture Alex' })).toBeVisible();
 });
-
 test('o administrador pode abrir a home pública pelo cabeçalho no celular', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
@@ -220,210 +152,51 @@ test('o administrador pode abrir a home pública pelo cabeçalho no celular', as
   await expect(logoLink).toBeInViewport();
 });
 
-test('a prévia e o botão padrão da campanha acompanham o idioma da interface', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
-  await stubApi(page, {
-    'POST /api/v1/auth/refresh': adminSession,
-    'GET /api/v1/admin/promotions': [],
-    'GET /api/v1/admin/products': [],
-    'GET /api/v1/notifications': [],
-  });
-  await page.goto(`${origin}/admin/conteudo`);
-  const editor = page.locator('cvp-admin-store');
-  await editor.getByRole('button', { name: 'Add campaign' }).click();
-  const preview = editor.locator('.admin-campaign-preview');
-  const buttonLabel = editor.locator('[name=promotionCta]');
-
-  await expect(preview.getByRole('heading')).toHaveText('Campaign title');
-  await expect(preview.locator('.home-discount-pill')).toHaveText('Campaign badge');
-  await expect(preview.locator('.home-discount-copy p')).toHaveText('Campaign description.');
-  await editor.locator('[name=promotionTitle]').fill('Black friday offer');
-  await expect(preview.getByRole('heading')).toHaveText('Black Friday offer');
-  await expect(preview.locator('.home-discount-pill')).toHaveText('New in store');
-  await expect(preview.locator('.home-discount-copy p')).toHaveCount(0);
-  await expect(preview.locator('.home-discount-cta')).toHaveText('View products →');
-  expect(await preview.locator('.home-discount-cta').getAttribute('href')).toBeNull();
-  await expect(buttonLabel).toHaveValue('');
-  await expect(buttonLabel).toHaveAttribute('placeholder', 'View products');
-  await expect(editor.locator('[name=promotionImage]')).toHaveAttribute('placeholder', 'https://...');
-  await editor.locator('[name=promotionButtonPlacement]').selectOption('both');
-  await expect(preview.locator('.home-promotion-actions a')).toHaveText('View products →');
-
-  await page.locator('cvp-locale-controls .locale-trigger:visible').first().click();
-  await page.getByRole('button', { name: 'FR French' }).click();
-  await expect(page.locator('html')).toHaveAttribute('lang', 'fr-FR');
-  await expect(preview.getByRole('heading')).toHaveText('Offre Black Friday');
-  await editor.locator('[name=promotionTitle]').fill('');
-  await expect(preview.locator('.home-discount-pill')).toHaveText('Badge de la campagne');
-  await expect(preview.locator('.home-discount-copy p')).toHaveText('Description de la campagne.');
-  await expect(preview.locator('.home-discount-cta')).toHaveText('Voir les produits →');
-  await expect(preview.locator('.home-promotion-actions a')).toHaveText('Voir les produits →');
-  await expect(buttonLabel).toHaveAttribute('placeholder', 'Voir les produits');
-});
-
-test('a campanha personalizada preserva mídia, efeitos e links da prévia quando publicada', async ({ page }) => {
+test('o administrador enquadra a peça pronta na prévia e a home usa o mesmo recorte', async ({ page }) => {
+  const artwork = '/fixtures/campaign-portrait.svg';
   let saved;
-  const portraitUrl = '/fixtures/campaign-portrait.svg';
-  await page.route(`**${portraitUrl}`, route => route.fulfill({
-    contentType: 'image/svg+xml',
-    body: '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="540"><rect width="180" height="540" fill="#999"/></svg>',
-  }));
-  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
   const campaigns = () => saved ? [saved] : [];
+  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
   await stubApi(page, {
     'POST /api/v1/auth/refresh': adminSession,
     'GET /api/v1/admin/promotions': campaigns,
     'GET /api/v1/admin/products': [],
     'GET /api/v1/notifications': [],
     'GET /api/v1/home': () => ({ promotions: campaigns(), services: [], categories: [], professionals: [] }),
-    'POST /api/v1/admin/promotions': (request) => saved = { id: 'custom-effects', ...request.postDataJSON() },
+    'POST /api/v1/admin/promotions': (request) => saved = { id: 'ready-artwork', ...request.postDataJSON() },
   });
-  await page.setViewportSize({ width: 414, height: 860 });
-  await page.goto(`${origin}/admin/conteudo`);
+  await page.goto(origin + '/admin/conteudo');
   await page.getByRole('button', { name: 'Add campaign' }).click();
-  const form = page.locator('.admin-editor-form');
-  await form.locator('[name=promotionTitle]').fill('Spring store offers');
-  await form.locator('[name=promotionSubtitle]').fill('Selected home essentials.');
-  await form.locator('[name=promotionImage]').fill(portraitUrl);
-  await form.getByText('Banner effects', { exact: true }).click();
-  const preview = page.locator('.admin-campaign-preview article');
-  const circleToggle = form.getByRole('checkbox', { name: 'Show circle' });
-  await circleToggle.uncheck();
-  await expect(preview.locator('.promotion-effect-circle')).toHaveCount(0);
-  await circleToggle.check();
-  await form.getByLabel('Circle colour').fill('#f26077');
-  await form.getByRole('slider', { name: 'Circle horizontal position' }).fill('76');
-  await form.getByLabel('Band colour').fill('#a8cfb8');
-  await form.getByRole('slider', { name: 'Band width' }).fill('35');
-  await form.getByRole('slider', { name: 'Band opacity' }).fill('65');
-  await expect(preview.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
-  await expect(preview.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
-  await expect(preview.locator('.home-discount-art img')).toHaveCSS('object-fit', 'contain');
-  await form.locator('[name=promotionLayout]').selectOption('background');
-  await form.locator('[name=promotionSize]').fill('82');
-  await form.locator('[name=promotionPositionX]').fill('77');
-  await form.locator('[name=promotionPositionY]').fill('32');
-  await form.locator('[name=promotionButtonPlacement]').selectOption('both');
-  await form.getByRole('button', { name: 'Add a link', exact: true }).click();
-  const linkRow = form.locator('.campaign-link-row');
-  await linkRow.getByRole('textbox').first().fill(' More offers ');
-  await linkRow.getByRole('textbox').last().fill(' /produtos ');
-  await linkRow.getByRole('combobox').selectOption('both');
-  await form.locator('[name=promotionTerms]').fill(' While stocks last. ');
-  await form.locator('[name=promotionBackground]').fill('#22536d');
-  await form.locator('[name=promotionText]').fill('#fffde3');
-  await expect(preview.locator('.home-discount-art img')).toHaveCSS('object-position', '77% 32%');
-  await expect(preview.locator('.campaign-links-inside a')).toHaveText('More offers');
-  await expect(preview.locator('.home-discount-cta')).toHaveText('View products →');
-  const measure = async (banner) => {
-    const portrait = banner.locator('.home-discount-art img');
-    await expect(portrait).toHaveJSProperty('naturalHeight', 540);
-    await expect(portrait).toHaveCSS('object-fit', 'cover');
-    return banner.evaluate((article) => {
-      const frame = article.getBoundingClientRect();
-      const position = (selector) => {
-        const box = article.parentElement.querySelector(selector).getBoundingClientRect();
-        return [box.left - frame.left, box.top - frame.top, box.width, box.height].map(Math.round);
-      };
-      return {
-        size: [frame.width, frame.height], artwork: position('.home-discount-art img'), copy: position('.home-discount-copy'),
-        circle: position('.promotion-effect-circle'), button: position('.home-discount-cta'),
-        insideLink: position('.campaign-links-inside a'),
-        outsideButton: position('.home-promotion-actions a'),
-        outsideLink: position('.home-promotion-links a'),
-        terms: position('.home-discount-terms'),
-        background: getComputedStyle(article).backgroundColor,
-        text: getComputedStyle(article.querySelector('h3')).color,
-      };
-    });
-  };
-  const fullSize = page.getByRole('dialog', { name: 'Home page preview' });
-  await page.getByRole('button', { name: 'View full-size preview' }).click();
-  await expect(fullSize).toBeVisible();
-  const previewLayout = await measure(fullSize.locator('article'));
-  await page.keyboard.press('Escape');
-  await expect(fullSize).not.toBeVisible();
-  await form.getByRole('button', { name: 'Save campaign' }).click();
-  await expect(form).toHaveCount(0);
-  expect(saved.effects).toMatchObject({
-    circle: { enabled: true, color: '#f26077', x: 76 },
-    band: { enabled: true, color: '#a8cfb8', width: 35, opacity: 65 },
+  const form = page.locator('form.admin-editor-form');
+  const save = form.getByRole('button', { name: 'Save campaign' });
+  await expect(save).toBeDisabled();
+  await expect(form.locator('[name=promotionTitle], [name=promotionLayout], input[type=color]')).toHaveCount(0);
+  await form.locator('[name=promotionImage]').fill(artwork);
+  const preview = form.locator('.admin-campaign-preview img');
+  const fit = form.locator('[name=promotionFit]');
+  await expect(preview).toHaveAttribute('src', artwork);
+  await expect(preview).toHaveCSS('object-fit', 'cover');
+  await fit.selectOption('contain');
+  await expect(preview).toHaveCSS('object-fit', 'contain');
+  await expect(form.locator('[name=promotionPositionY]')).toHaveCount(0);
+  await fit.selectOption('cover');
+  await form.locator('[name=promotionPositionX]').fill('72');
+  await form.locator('[name=promotionPositionY]').fill('28');
+  await expect(preview).toHaveCSS('object-position', '72% 28%');
+  await save.click();
+  await expect(page.getByText('Campaign saved.', { exact: true })).toBeVisible();
+  expect(saved).toEqual({
+    id: 'ready-artwork', placement: 'home', serviceId: null, imageUrl: artwork,
+    mediaType: 'image', framing: { fit: 'cover', x: 72, y: 28 }, videoDurationMs: null, active: true, sortOrder: 10
   });
-  expect(saved.mediaFrame).toMatchObject({ layout: 'background', size: 82, x: 77, y: 32 });
-  expect(saved.secondaryLinks).toEqual([{ label: 'More offers', url: '/produtos', placement: 'both' }]);
 
   await page.goto(origin);
-  const banner = page.locator('.home-discount-banner.has-custom-effects');
-  await expect(banner.getByRole('heading')).toHaveText('Spring store offers');
-  await expect(banner.locator('.promotion-effect-circle')).toHaveCSS('background-color', 'rgb(242, 96, 119)');
-  await expect(banner.locator('.promotion-effect-band')).toHaveCSS('opacity', '0.65');
-  expect(await measure(banner)).toEqual(previewLayout);
-  await expect(banner.locator('.campaign-links-inside a')).toHaveAttribute('href', '/produtos');
-  expect(await banner.evaluate(element => getComputedStyle(element, '::before').content)).toBe('none');
+  const advertisement = page.locator('.home-deals cvp-promotion-media');
+  await expect(advertisement.locator('img')).toHaveAttribute('src', artwork);
+  await expect(advertisement.locator('img')).toHaveCSS('object-fit', 'cover');
+  await expect(advertisement.locator('img')).toHaveCSS('object-position', '72% 28%');
+  await expect(advertisement.locator('a, button, h3, canvas')).toHaveCount(0);
 });
-
-test('a lavadora ocupa a coluna de arte na home e na prévia', async ({ page }) => {
-  const campaign = {
-    id: 'laundry-campaign', title: 'Home essentials', subtitle: 'Selected products for your home.',
-    imageUrl: '/images/promo-laundry-discount-v1.webp', ctaLabel: 'Shop the store', ctaUrl: '/produtos',
-    backgroundColor: '#096653', textColor: '#ffffff', active: true,
-  };
-  await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
-  await stubApi(page, {
-    'POST /api/v1/auth/refresh': adminSession,
-    'GET /api/v1/admin/promotions': [campaign],
-    'GET /api/v1/admin/products': [],
-    'GET /api/v1/notifications': [],
-    'GET /api/v1/home': { promotions: [campaign], services: [], categories: [], professionals: [] },
-  });
-  await page.setViewportSize({ width: 590, height: 860 });
-  const measure = async (banner) => {
-    const image = banner.locator('.home-discount-art img');
-    await expect(image).toHaveJSProperty('naturalWidth', 720);
-    return image.evaluate((element) => {
-      const imageBox = element.getBoundingClientRect();
-      const column = element.parentElement.getBoundingClientRect();
-      return {
-        width: Math.round(imageBox.width),
-        columnWidth: Math.round(column.width),
-        top: Math.round(imageBox.top - column.top),
-        bottom: Math.round(imageBox.bottom - column.bottom),
-        bannerWidth: Math.round(element.closest('article').getBoundingClientRect().width),
-      };
-    });
-  };
-
-  await page.goto(origin);
-  const homeBanner = page.locator('.home-discount-banner');
-  const homeLayout = await measure(homeBanner);
-  expect(homeLayout.width).toBeGreaterThan(homeLayout.columnWidth * 1.3);
-  expect(homeLayout.top).toBeGreaterThanOrEqual(0);
-  expect(homeLayout.bottom).toBe(0);
-  await page.setViewportSize({ width: 1280, height: 860 });
-  const desktopLayout = await measure(homeBanner);
-  expect(desktopLayout.width).toBeGreaterThan(homeLayout.width);
-  expect(desktopLayout.top).toBeGreaterThanOrEqual(0);
-
-  await page.setViewportSize({ width: 590, height: 860 });
-  await page.goto(`${origin}/admin/conteudo`);
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const inline = page.locator('.preview-pane cvp-home-promotion-banner');
-  await expect(inline).toHaveCSS('width', homeLayout.bannerWidth + 'px');
-  const openPreview = page.getByRole('button', { name: 'View full-size preview' });
-  await openPreview.click();
-  const preview = page.getByRole('dialog', { name: 'Home page preview' });
-  expect(await measure(preview.locator('article'))).toEqual(homeLayout);
-  await preview.getByRole('button', { name: 'Close' }).click();
-  await page.setViewportSize({ width: 1280, height: 860 });
-  await expect(inline).toHaveCSS('width', desktopLayout.bannerWidth + 'px');
-  const panel = page.locator('.preview-pane');
-  expect(await inline.evaluate((banner) => banner.getBoundingClientRect().width)).toBeLessThan(desktopLayout.bannerWidth);
-  expect(await inline.evaluate((banner) => banner.getBoundingClientRect().width))
-    .toBeCloseTo(await panel.evaluate((element) => element.getBoundingClientRect().width), 1);
-  await openPreview.click();
-  expect(await measure(preview.locator('article'))).toEqual(desktopLayout);
-});
-
 test('o administrador pode salvar uma campanha exclusiva para um serviço', async ({ page }) => {
   const saved = [];
   await page.addInitScript(() => localStorage.setItem('cvp_has_session', '1'));
@@ -442,12 +215,12 @@ test('o administrador pode salvar uma campanha exclusiva para um serviço', asyn
   const editor = page.locator('cvp-admin-store');
   await editor.getByRole('button', { name: 'Add campaign' }).click();
   const form = editor.locator('form.admin-editor-form');
-  await form.locator('[name=promotionTitle]').fill('Priority slots');
+  await form.locator('[name=promotionImage]').fill('/images/promo-laundry-discount-v1.webp');
   await form.locator('[name=promotionPlacement]').selectOption('services');
   await form.locator('[name=promotionService]').selectOption({ label: 'Fixture electrician' });
   await form.getByRole('button', { name: 'Save campaign' }).click();
   await expect(editor.getByText('Campaign saved.', { exact: true })).toBeVisible();
-  expect(saved).toMatchObject([{ placement: 'services', serviceId: 'electrical', ctaLabel: null, ctaUrl: null }]);
+  expect(saved).toMatchObject([{ placement: 'services', serviceId: 'electrical', imageUrl: '/images/promo-laundry-discount-v1.webp' }]);
 });
 
 test('o editor de produtos pré-visualiza uma imagem local e reaproveita o upload ao tentar salvar novamente', async ({ page }) => {
@@ -986,19 +759,20 @@ test('um link de confirmação expirado mantém a conta desconectada', async ({ 
 
 test('o vídeo da campanha carrega perto da tela e só toca quando aparece', async ({ page }) => {
   const url = fixtureUrl(60);
-  await page.setViewportSize({ width: 1280, height: 360 });
+  await page.setViewportSize({ width: 1280, height: 320 });
   await stubApi(page, {
     'GET /api/v1/home': {
       services: [], categories: [], professionals: [],
       promotions: [{
         id: 'video', title: 'Fixture video campaign', mediaType: 'video', imageUrl: url,
-        mediaFrame: { layout: 'background', fit: 'cover', size: 100, x: 50, y: 50, posterUrl: '/images/promo-laundry-discount-v1.webp' },
+        framing: { fit: 'cover', x: 30, y: 80 },
       }],
     },
   });
   await page.goto(origin);
-  const video = page.locator('.home-discount-banner video');
-  await expect(video).toHaveAttribute('poster', '/images/promo-laundry-discount-v1.webp');
+  const video = page.locator('.home-deals video');
+  await expect(video).toHaveCSS('object-fit', 'cover');
+  await expect(video).toHaveCSS('object-position', '30% 80%');
   const scrollToGap = (gap) => video.evaluate((element, gap) => {
     window.scrollBy({ top: element.getBoundingClientRect().top - innerHeight - gap, behavior: 'instant' });
   }, gap);
@@ -1020,6 +794,34 @@ test('o vídeo da campanha carrega perto da tela e só toca quando aparece', asy
   await expect(video).toHaveJSProperty('paused', true);
 });
 
+test('o vídeo inicia com a campanha visível e volta a tocar após a rotação', async ({ page }) => {
+  const first = fixtureUrl(60);
+  const second = first + '?campaign=second';
+  await page.setViewportSize({ width: 1280, height: 920 });
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.clock.install();
+  await stubApi(page, {
+    'GET /api/v1/home': {
+      services: [], categories: [], professionals: [],
+      promotions: [
+        { id: 'first', mediaType: 'video', imageUrl: first },
+        { id: 'second', mediaType: 'video', imageUrl: second }
+      ],
+    }
+  });
+  await page.goto(origin);
+  const video = page.locator('.home-deals video');
+  await expect(video).toBeInViewport();
+  for (const source of [first, second]) {
+    await expect(video).toHaveAttribute('src', source);
+    await expect.poll(() => video.evaluate((element, source) => {
+      const current = new URL(element.currentSrc || location.href);
+      return current.pathname + current.search === source && !element.paused && element.currentTime > 0;
+    }, source)).toBe(true);
+    if (source === first) await page.clock.fastForward(60_100);
+  }
+});
+
 test('a home mantém cada campanha por um minuto e alterna vídeo e imagem', async ({ page }) => {
   const campaign = { active: true, backgroundColor: '#096653', textColor: '#ffffff', ctaUrl: '/produtos', ctaLabel: 'Store' };
   await stubApi(page, {
@@ -1037,31 +839,26 @@ test('a home mantém cada campanha por um minuto e alterna vídeo e imagem', asy
   await page.clock.pauseAt(new Date(start.getTime() + 500));
   await page.goto(origin);
 
-  const banner = page.locator('.home-discount-banner');
-  const heading = banner.getByRole('heading', { level: 3 });
+  const banner = page.locator('.home-deals cvp-promotion-media');
   await expect.poll(async () => {
     await page.clock.runFor(20);
-    return (await heading.allTextContents())[0];
-  }).toBe('Fixture video campaign');
+    return banner.locator('video').count();
+  }).toBe(1);
   await page.clock.runFor(100);
-  await expect(banner.locator('video')).toHaveCount(1);
   await expect(banner.locator('video[controls]')).toHaveCount(0);
   await expect(page.locator('.home-deals button')).toHaveCount(0);
 
   await page.clock.fastForward(59_000);
-  await expect(heading).toHaveText('Fixture video campaign');
-  // Advance through the boundary and let Angular flush its scheduled render.
+  await expect(banner.locator('video')).toHaveCount(1);
   await page.clock.runFor(1_100);
-  await expect(heading).toHaveText('Fixture image campaign');
   await expect(banner.locator('video')).toHaveCount(0);
-  await expect(banner.locator('.home-discount-art img')).toHaveCount(1);
+  await expect(banner.locator('img')).toHaveAttribute('src', '/images/promo-laundry-discount-v1.webp');
 
   await page.clock.fastForward(59_000);
-  await expect(heading).toHaveText('Fixture image campaign');
+  await expect(banner.locator('img')).toHaveCount(1);
   await page.clock.runFor(1_100);
-  await expect(heading).toHaveText('Fixture video campaign');
+  await expect(banner.locator('video')).toHaveCount(1);
 });
-
 for (const source of ['arquivo', 'link']) {
   test(`o editor aceita 60 segundos e rejeita 61 no vídeo por ${source}`, async ({ page }) => {
     const saves = [];
@@ -1085,14 +882,13 @@ for (const source of ['arquivo', 'link']) {
     const editor = page.locator('cvp-admin-store');
     await editor.getByRole('button', { name: 'Add campaign' }).click();
     const form = editor.locator('form.admin-editor-form');
-    await form.locator('[name="promotionTitle"]').fill('Browser fixture campaign');
-    await expect(form.getByText('Each video can be up to 1 minute long.', { exact: false })).toBeVisible();
+    await expect(form.getByText('Up to 25 MB and 1 minute per video.', { exact: false })).toBeVisible();
     const selectVideo = async (length) => {
       if (source === 'arquivo') {
         await form.locator('input[type="file"][accept*="video/webm"]').setInputFiles(fixtureFile(length));
       } else {
-        await form.locator('[name="promotionMediaType"]').selectOption('video');
         await form.locator('[name="promotionImage"]').fill(fixtureUrl(length));
+        await form.locator('[name="promotionMediaType"]').selectOption('video');
       }
     };
     const save = form.getByRole('button', { name: 'Save campaign' });

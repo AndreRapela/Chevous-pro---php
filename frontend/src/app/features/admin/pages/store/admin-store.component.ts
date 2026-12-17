@@ -2,31 +2,26 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, O
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Observable, defer, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, defer, forkJoin, map, of, switchMap } from 'rxjs';
 import { MarketplaceService } from '../../../../core/data-access/marketplace.service';
 import { LocalizationService } from '../../../../core/localization/localization.service';
-import { DEFAULT_HOME_PROMOTION_BADGE, Product, Promotion, PromotionEffects, PromotionLink, PromotionMediaFrame, PromotionPlacement, Service } from '../../../../core/models';
+import { DEFAULT_PROMOTION_FRAMING, Product, Promotion, PromotionFraming, PromotionPlacement, Service } from '../../../../core/models';
 import { PageHeaderComponent, StatePanelComponent } from '../../../../shared/components';
 import { PromotionMediaComponent } from '../../../../shared/components/promotion-media/promotion-media.component';
-import { PromotionEffectsComponent } from '../../../../shared/components/promotion-effects/promotion-effects.component';
 import { LocalizedCatalogTextPipe, LocalizedMoneyPipe } from '../../../../shared/localization/localized-format.pipe';
-import { DEFAULT_MEDIA_FRAME } from '../../../../shared/utils/promotion-media.util';
-import { MAX_PROMOTION_VIDEOS, NORMAL_ROTATION_WEIGHT } from '../../../../shared/utils/promotion-rotation.util';
+import { MAX_PROMOTION_VIDEOS } from '../../../../shared/utils/promotion-rotation.util';
 import { CampaignCutoutComponent } from './campaign-cutout.component';
-import { DEFAULT_HOME_EFFECTS, DISABLED_EFFECTS, PromotionDraft, promotionPayload } from './campaign-draft';
-import { CampaignEffectsEditorComponent } from './campaign-effects-editor.component';
-import { MAX_CAMPAIGN_UPLOAD, MAX_CAMPAIGN_VIDEO_INPUT } from './campaign-media-limits';
-import { CampaignPosterComponent } from './campaign-poster.component';
-import { CampaignVideoOptimizerComponent } from './campaign-video-optimizer.component';
+import { MAX_CAMPAIGN_UPLOAD } from './campaign-media-limits';
 import { campaignVideoDuration } from './campaign-video-duration';
-import { HomeCampaignPreviewComponent } from './home-campaign-preview.component';
+
+type PromotionDraft = Omit<Promotion, 'id' | 'framing'> & { id?: string; framing: PromotionFraming };
 
 type ProductDraft = Omit<Product, 'id'> & { id?: string };
 
 @Component({
   selector: 'cvp-admin-store',
   standalone: true,
-  imports: [FormsModule, RouterLink, HomeCampaignPreviewComponent, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionEffectsComponent, PromotionMediaComponent, CampaignEffectsEditorComponent, CampaignCutoutComponent, CampaignPosterComponent, CampaignVideoOptimizerComponent, StatePanelComponent],
+  imports: [FormsModule, RouterLink, LocalizedCatalogTextPipe, LocalizedMoneyPipe, PageHeaderComponent, PromotionMediaComponent, CampaignCutoutComponent, StatePanelComponent],
   templateUrl: './admin-store.component.html',
   styleUrl: './admin-store.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -36,9 +31,7 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   protected readonly localization = inject(LocalizationService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly promotionTitleField = viewChild<ElementRef<HTMLInputElement>>('promotionTitleField');
-  readonly promotionPoster = viewChild<CampaignPosterComponent>('promotionPoster');
-  readonly promotionOptimizer = viewChild<CampaignVideoOptimizerComponent>('promotionOptimizer');
+  private readonly promotionPlacementField = viewChild<ElementRef<HTMLSelectElement>>('promotionPlacementField');
   readonly promotions = signal<Promotion[]>([]);
   readonly products = signal<Product[]>([]);
   readonly campaignServices = signal<Service[]>([]);
@@ -51,9 +44,6 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   readonly success = signal('');
   readonly editingPromotion = signal(false);
   readonly editingProduct = signal(false);
-  readonly cutoutSource = signal('');
-  readonly rotationOptions = ['Poucas vezes', 'Às vezes', 'Normalmente', 'Frequentemente', 'Maior frequência'];
-  private savedVideoUrl: string | null = null;
   promotionDraft: PromotionDraft = this.emptyPromotion();
   productDraft: ProductDraft = this.emptyProduct();
   productPrice: number | null = null;
@@ -63,35 +53,14 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   protected readonly productCutoutSource = signal('');
   protected productImageFile: File | null = null;
   private productImageObjectUrl = '';
-  promotionUploadFile: File | null = null;
-  promotionUploadFileName = '';
-  promotionLocalPreviewUrl = '';
-  get promotionPreviewUrl(): string { return this.promotionOptimizer()?.previewUrl() || this.promotionLocalPreviewUrl || this.promotionDraft.imageUrl || ''; }
-  get effectiveMediaFrame(): PromotionMediaFrame | null {
-    if (this.promotionDraft.placement === 'services') {
-      return { ...DEFAULT_MEDIA_FRAME, fit: 'cover', ...this.promotionDraft.mediaFrame, layout: 'background' };
-    }
-    return this.promotionDraft.mediaFrame ?? (this.promotionDraft.mediaType === 'video' ? DEFAULT_MEDIA_FRAME : null);
+  protected readonly promotionAccept = 'image/jpeg,image/png,image/webp,video/mp4,video/webm';
+  protected promotionUploadFile: File | null = null;
+  private promotionLocalPreviewUrl = '';
+
+  get promotionPreviewUrl(): string {
+    return this.promotionLocalPreviewUrl || this.promotionDraft.imageUrl?.trim() || '';
   }
-  protected get previewEffects(): PromotionEffects {
-    const mediaBackground = !!this.promotionPreviewUrl && this.effectiveMediaFrame?.layout === 'background';
-    const home = this.promotionDraft.placement !== 'services';
-    return this.promotionDraft.effects ?? (home && !mediaBackground ? DEFAULT_HOME_EFFECTS : DISABLED_EFFECTS);
-  }
-  protected get homePreview(): PromotionDraft {
-    const draft = this.promotionDraft;
-    const published = promotionPayload({ ...draft, imageUrl: this.promotionPreviewUrl });
-    return {
-      ...draft,
-      ...published,
-      title: published.title || this.localization.translate('Campaign title'),
-      badgeText: published.badgeText ?? (published.title ? DEFAULT_HOME_PROMOTION_BADGE : this.localization.translate('Campaign badge')),
-      subtitle: published.subtitle ?? (published.title ? '' : this.localization.translate('Campaign description.')),
-      ctaLabel: published.ctaLabel ?? 'View products',
-      ctaUrl: published.ctaUrl ?? '/produtos',
-      termsText: published.termsText ?? '',
-    };
-  }
+
   get campaignServiceMissing(): boolean {
     const selected = this.promotionDraft.serviceId;
     return !!selected && !this.campaignServices().some((service) => service.id === selected);
@@ -117,45 +86,25 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   }
 
   startNewPromotion(): void {
-    this.savedVideoUrl = null;
     const lastOrder = Math.max(0, ...this.promotions().map((campaign) => campaign.sortOrder ?? 0));
     this.promotionDraft = { ...this.emptyPromotion(), sortOrder: Math.min(999, lastOrder + 10) };
     this.openPromotionEditor();
   }
 
   editPromotion(campaign: Promotion): void {
-    this.savedVideoUrl = campaign.mediaType === 'video' ? campaign.imageUrl : null;
-    this.promotionDraft = {
-      ...campaign,
-      serviceId: campaign.serviceId ?? null,
-      title: this.localization.translate(campaign.title, true),
-      subtitle: this.localization.translate(campaign.subtitle, true),
-      badgeText: this.localization.translate(campaign.badgeText, true),
-      ctaLabel: this.localization.translate(campaign.ctaLabel, true),
-      termsText: this.localization.translate(campaign.termsText, true),
-      secondaryLinks: campaign.secondaryLinks?.map((link) => ({
-        ...link,
-        label: this.localization.translate(link.label, true),
-        placement: link.placement ?? 'below'
-      })) ?? []
-    };
+    this.promotionDraft = { ...campaign, framing: campaign.framing ?? DEFAULT_PROMOTION_FRAMING };
     if (campaign.placement === 'services') this.loadCampaignServices();
     this.openPromotionEditor();
   }
 
+  setPromotionFraming(changes: Partial<PromotionFraming>): void {
+    this.promotionDraft.framing = { ...this.promotionDraft.framing, ...changes };
+  }
+
   setPromotionPlacement(placement: PromotionPlacement): void {
     this.promotionDraft.placement = placement;
-    if (placement === 'services') {
-      if (!this.promotionDraft.id && this.promotionDraft.ctaUrl === '/produtos' && !this.promotionDraft.ctaLabel) {
-        this.promotionDraft.ctaUrl = '';
-      }
-      this.loadCampaignServices();
-    } else {
-      this.promotionDraft.serviceId = null;
-      if (!this.promotionDraft.id && !this.promotionDraft.ctaUrl && !this.promotionDraft.ctaLabel) {
-        this.promotionDraft.ctaUrl = '/produtos';
-      }
-    }
+    if (placement === 'services') this.loadCampaignServices();
+    else this.promotionDraft.serviceId = null;
   }
 
   loadCampaignServices(): void {
@@ -177,51 +126,67 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   private openPromotionEditor(): void {
     this.clearMessages();
     this.editingPromotion.set(true);
-    afterNextRender(() => this.promotionTitleField()?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this.promotionPlacementField()?.nativeElement.focus(), { injector: this.injector });
   }
 
   cancelPromotionEdit(): void {
-    this.cutoutSource.set('');
     this.clearSelectedPromotionMedia();
     this.clearMessages();
     this.editingPromotion.set(false);
   }
 
   savePromotion(valid: boolean): void {
-    const optimizer = this.promotionOptimizer();
-    if (!valid || !this.editingPromotion() || this.saving() || this.cutoutSource() || optimizer?.blocksSave()) return;
-    const uploadFile = optimizer?.processed()?.file ?? this.promotionUploadFile;
-    if (uploadFile && uploadFile.size > MAX_CAMPAIGN_UPLOAD) return;
-    const source = uploadFile ?? this.promotionDraft.imageUrl?.trim();
-    const video = this.promotionDraft.mediaType === 'video' && source;
-    if (video && !this.savedVideoUrl && this.promotions().filter((campaign) => campaign.mediaType === 'video' && campaign.imageUrl).length >= MAX_PROMOTION_VIDEOS) {
+    if (!valid || !this.editingPromotion() || this.saving()) return;
+    const draft = this.promotionDraft;
+    const file = this.promotionUploadFile;
+    const imageUrl = draft.imageUrl?.trim() || null;
+    if (!file && !imageUrl && (!draft.id || draft.active)) {
+      this.actionError.set('Adicione a imagem ou o vídeo da campanha.');
+      return;
+    }
+    const previous = this.promotions().find((campaign) => campaign.id === draft.id);
+    const previousVideo = previous?.mediaType === 'video' && previous.imageUrl;
+    if (draft.mediaType === 'video' && !previousVideo
+      && this.promotions().filter((campaign) => campaign.mediaType === 'video' && campaign.imageUrl).length >= MAX_PROMOTION_VIDEOS) {
       this.actionError.set('É possível cadastrar no máximo 10 vídeos de campanha.');
       return;
     }
+
     this.beginSave();
-    const duration = video && video !== this.savedVideoUrl
-      ? defer(() => campaignVideoDuration(video))
-      : of(video ? this.promotionDraft.videoDurationMs ?? null : null);
-    const upload: Observable<{ videoDurationMs: number | null } | null> = uploadFile
-      ? this.marketplace.adminUploadPromotionMedia(uploadFile).pipe(tap((media) => {
-          this.promotionDraft.imageUrl = media.url;
-          this.promotionDraft.mediaType = media.mediaType;
+    const source = file ?? imageUrl;
+    const unchangedVideo = !file && previousVideo && imageUrl === previous?.imageUrl;
+    const duration = draft.mediaType === 'video' ? draft.videoDurationMs ?? null : null;
+    const measured: Observable<number | null> = source && draft.mediaType === 'video' && !unchangedVideo && duration === null
+      ? defer(() => campaignVideoDuration(source))
+      : of(duration);
+
+    measured.pipe(
+      switchMap((duration) => {
+        if (!file) return of(duration);
+        return this.marketplace.adminUploadPromotionMedia(file).pipe(map((uploaded) => {
+          draft.imageUrl = uploaded.url;
+          draft.mediaType = uploaded.mediaType;
+          draft.videoDurationMs = uploaded.videoDurationMs ?? duration;
           this.clearSelectedPromotionMedia();
-        }))
-      : of(null);
-    duration.pipe(
-      switchMap((measured) => upload.pipe(map((media) => media?.videoDurationMs ?? measured))),
-      switchMap((videoDurationMs) => (this.promotionPoster()?.save() ?? of(null)).pipe(map((posterUrl) => ({ posterUrl, videoDurationMs })))),
-      switchMap(({ posterUrl, videoDurationMs }) => {
-        this.promotionDraft.videoDurationMs = videoDurationMs;
-        if (this.promotionDraft.mediaType === 'video') {
-          this.promotionDraft.mediaFrame = { ...DEFAULT_MEDIA_FRAME, ...this.promotionDraft.mediaFrame, posterUrl };
-        }
-        const payload = promotionPayload(this.promotionDraft);
-        return this.promotionDraft.id
-          ? this.marketplace.adminUpdatePromotion(this.promotionDraft.id, payload)
+          return draft.videoDurationMs;
+        }));
+      }),
+      switchMap((videoDurationMs) => {
+        const payload = {
+          placement: draft.placement ?? 'home',
+          serviceId: draft.serviceId ?? null,
+          imageUrl: draft.imageUrl?.trim() || null,
+          mediaType: draft.mediaType ?? 'image',
+          framing: draft.framing,
+          videoDurationMs,
+          active: draft.active,
+          sortOrder: draft.sortOrder ?? 0
+        };
+        return draft.id
+          ? this.marketplace.adminUpdatePromotion(draft.id, payload)
           : this.marketplace.adminCreatePromotion(payload);
-      })
+      }),
+      takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: () => {
         this.editingPromotion.set(false);
@@ -238,94 +203,28 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
     const file = input.files?.[0];
     if (!file) return;
     input.value = '';
-    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'];
-    if (!supportedTypes.includes(file.type)) {
+    if (!this.promotionAccept.split(',').includes(file.type)) {
       this.actionError.set('Escolha uma imagem JPG, PNG ou WebP, ou um vídeo MP4 ou WebM.');
       return;
     }
-    const isVideo = file.type.startsWith('video/');
-    if (file.size > (isVideo ? MAX_CAMPAIGN_VIDEO_INPUT : MAX_CAMPAIGN_UPLOAD)) {
-      this.actionError.set(isVideo ? 'Escolha um vídeo de até 100 MB para otimizar.' : 'O arquivo deve ter no máximo 25 MB.');
+    if (!file.size || file.size > MAX_CAMPAIGN_UPLOAD) {
+      this.actionError.set('O arquivo deve ter no máximo 25 MB.');
       return;
     }
-    this.usePromotionFile(file);
-    this.promotionDraft.mediaFrame ??= { ...DEFAULT_MEDIA_FRAME };
-  }
 
-  setPromotionFit(fit: PromotionMediaFrame['fit'] | 'original'): void {
-    this.promotionDraft.mediaFrame = fit === 'original' ? null : {
-      ...DEFAULT_MEDIA_FRAME, ...this.promotionDraft.mediaFrame, fit
-    };
-  }
-
-  setFrameValue(field: 'x' | 'y' | 'size', value: number): void {
-    const frame = this.promotionDraft.mediaFrame ?? DEFAULT_MEDIA_FRAME;
-    this.promotionDraft.mediaFrame = { ...frame, [field]: value };
-  }
-
-  applyPromotionCutout(file: File): void {
-    this.usePromotionFile(file);
-    this.promotionDraft.mediaFrame = { ...this.promotionDraft.mediaFrame, ...DEFAULT_MEDIA_FRAME, size: this.promotionDraft.mediaFrame?.size ?? 100, backgroundKey: null };
-  }
-
-  setPromotionLayout(layout: 'side' | 'background'): void {
-    const frame = this.promotionDraft.mediaFrame ?? DEFAULT_MEDIA_FRAME;
-    this.promotionDraft.mediaFrame = layout === 'background'
-      ? { ...frame, layout, fit: 'cover', size: 100 }
-      : { ...frame, layout };
-  }
-
-  setVideoBackground(enabled: boolean): void {
-    this.promotionDraft.mediaFrame = {
-      ...DEFAULT_MEDIA_FRAME,
-      ...this.promotionDraft.mediaFrame,
-      backgroundKey: enabled ? { color: '#00ff00', tolerance: 65 } : null
-    };
-  }
-
-  updateVideoBackground(change: Partial<NonNullable<PromotionMediaFrame['backgroundKey']>>): void {
-    const frame = this.promotionDraft.mediaFrame;
-    if (!frame?.backgroundKey) return;
-    this.promotionDraft.mediaFrame = { ...frame, backgroundKey: { ...frame.backgroundKey, ...change } };
-  }
-
-  protected get servicePreviewLinks(): PromotionLink[] {
-    return (this.promotionDraft.secondaryLinks ?? []).filter((link) => !!link.label.trim());
-  }
-
-  private usePromotionFile(file: File): void {
-    this.cutoutSource.set('');
     this.clearMessages();
     this.releasePromotionPreview();
     this.promotionUploadFile = file;
-    this.promotionUploadFileName = file.name;
     this.promotionLocalPreviewUrl = URL.createObjectURL(file);
     this.promotionDraft.imageUrl = '';
     this.promotionDraft.mediaType = file.type.startsWith('video/') ? 'video' : 'image';
+    this.promotionDraft.videoDurationMs = null;
   }
 
   onPromotionUrlChanged(): void {
-    this.cutoutSource.set('');
-    if (this.promotionUploadFile) this.clearSelectedPromotionMedia();
-  }
-
-  clearPromotionMedia(input?: HTMLInputElement): void {
-    this.cutoutSource.set('');
-    this.promotionDraft.imageUrl = '';
-    this.promotionDraft.mediaType = 'image';
-    this.promotionDraft.mediaFrame = null;
     this.clearSelectedPromotionMedia();
-    if (input) input.value = '';
+    this.promotionDraft.videoDurationMs = null;
     this.clearMessages();
-  }
-
-  addPromotionLink(): void {
-    const links = this.promotionDraft.secondaryLinks ?? [];
-    if (links.length < 3) this.promotionDraft.secondaryLinks = [...links, { label: '', url: '', placement: 'below' }];
-  }
-
-  removePromotionLink(index: number): void {
-    this.promotionDraft.secondaryLinks = (this.promotionDraft.secondaryLinks ?? []).filter((_, current) => current !== index);
   }
 
   startNewProduct(): void {
@@ -435,7 +334,9 @@ export class AdminStoreComponent implements OnDestroy, OnInit {
   private failSave(failure: Error): void { this.actionError.set(failure.message); this.saving.set(false); }
   private clearMessages(): void { this.success.set(''); this.actionError.set(''); }
   private releasePromotionPreview(): void { if (this.promotionLocalPreviewUrl) URL.revokeObjectURL(this.promotionLocalPreviewUrl); this.promotionLocalPreviewUrl = ''; }
-  private clearSelectedPromotionMedia(): void { this.releasePromotionPreview(); this.promotionUploadFile = null; this.promotionUploadFileName = ''; }
-  private emptyPromotion(): PromotionDraft { return { placement: 'home', serviceId: null, title: '', subtitle: '', ctaLabel: '', ctaUrl: '/produtos', imageUrl: null, mediaType: 'image', rotationWeight: NORMAL_ROTATION_WEIGHT, buttonPlacement: 'banner', secondaryLinks: [], badgeText: '', termsText: '', backgroundColor: '#096653', textColor: '#FFFFFF', active: true, sortOrder: 10 }; }
+  private clearSelectedPromotionMedia(): void { this.releasePromotionPreview(); this.promotionUploadFile = null; }
+  private emptyPromotion(): PromotionDraft {
+    return { placement: 'home', serviceId: null, imageUrl: null, mediaType: 'image', framing: DEFAULT_PROMOTION_FRAMING, active: true, sortOrder: 10 };
+  }
   private emptyProduct(): ProductDraft { return { name: '', slug: '', shortDescription: '', priceCents: 0, compareAtPriceCents: null, currency: 'BRL', imageUrl: null, badgeText: '', inventoryCount: 0, featured: false, active: true, sortOrder: 0 }; }
 }

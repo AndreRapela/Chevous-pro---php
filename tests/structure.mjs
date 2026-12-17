@@ -100,11 +100,9 @@ assert.ok((providerBlock.match(/^    id: /gm) ?? []).length >= 20, 'A base local
 assert.match(globalStyles, /\.enhanced-chat-layout\s*\{[^}]*100dvh/s, 'O chat móvel deve respeitar o viewport dinâmico quando o teclado aparece.');
 const publicServiceCard = await text('frontend/src/app/shared/components/service-card/service-card.component.ts');
 const publicServiceDetail = await text('frontend/src/app/features/public/pages/service-detail/service-detail.component.ts');
-const serviceDetailStyles = await text('frontend/src/app/features/public/pages/service-detail/service-detail.component.scss');
-assert.match(publicServiceDetail, /<article[^>]*class="container service-detail-grid"[^>]*>[\s\S]*?<div class="service-detail-copy">[\s\S]*?<div class="service-detail-art"/, 'Texto e retrato devem compartilhar o cartão do banner.');
-assert.match(publicServiceDetail, /\[src\]="person\.avatarUrl"/, 'A foto do banner deve ser a foto cadastrada pelo profissional em destaque.');
+assert.match(publicServiceDetail, /<section class="service-detail-advertisement"[\s\S]*?<cvp-promotion-media \[src\]="mediaUrl"/, 'A página de serviço deve exibir a peça pronta.');
+assert.match(publicServiceDetail, /<cvp-provider-card \[provider\]="provider"/, 'O serviço deve continuar exibindo a lista de profissionais.');
 assert.match(publicServiceDetail, /reducedMotion\.matches/, 'A alternância deve respeitar movimento reduzido.');
-assert.match(serviceDetailStyles, /\.service-detail-grid\s*\{[^}]*grid-template-columns:/s, 'O banner deve manter duas colunas na tela estreita.');
 assert.doesNotMatch(publicServiceCard, /priceFromCents|A partir de/, 'Cards de serviço não devem mostrar um preço genérico.');
 assert.doesNotMatch(publicServiceDetail, /priceFromCents|A partir de/, 'O detalhe do serviço deve deixar o valor para cada profissional.');
 assert.match(globalStyles, /\.professionals-results \.provider-card \.chip-row,[\s\S]*display:\s*flex/s, 'Cards de profissionais no celular devem preservar os diferenciais.');
